@@ -19,6 +19,12 @@ type CreatePublicationRequest struct {
 	Title  string `json:"title" binding:"omitempty,max=100"`
 }
 
+type RegisterRequest struct {
+	Mail     string `json:"email" binding:"required,email,max=250"`
+	Password string `json:"password" binding:"required,min=8,max=128"`
+	Name     string `json:"name" binding:"required,min=1,max=45"`
+}
+
 // notImplemented - заглушка для необъявленных обработчиков роутов
 func notImplemented(c *gin.Context) {
 	c.Status(http.StatusNotImplemented)
@@ -45,7 +51,7 @@ func RegisterRoutes(
 
 	// Routes - подробные описание каждого смотри в контракте
 	// Auth
-	auth.POST("/register", notImplemented)               // Регистрация - Создаёт учётную запись и отправляет письмо со ссылкой подтверждения email. Вход невозможен до подтверждения.
+	auth.POST("/register", h.register)                   // Регистрация - Создаёт учётную запись и отправляет письмо со ссылкой подтверждения email. Вход невозможен до подтверждения.
 	auth.POST("/verify-email", notImplemented)           // Подтверждение email по токену из письма
 	auth.POST("/resend-verification", notImplemented)    // Повторная отправка письма подтверждения. Всегда отвечает 204, чтобы не раскрывать, есть ли такой email в системе.
 	auth.POST("/login", notImplemented)                  // Вход - Возвращает короткоживущий access-токен в теле ответа [...]
@@ -195,4 +201,29 @@ func (h *Handler) createPublication(c *gin.Context) {
 		"id":    2,
 		"title": request.Title,
 	})
+}
+
+func (h *Handler) register(c *gin.Context) {
+	var request RegisterRequest
+	if err := c.ShouldBindJSON(&request); err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"error": "invalid JSON",
+		})
+		return
+	}
+
+	err := h.uc.RegisterUser(c.Request.Context(), usecase.RegisterUserInput{
+		Mail:     request.Mail,
+		Name:     request.Name,
+		Password: request.Password,
+	})
+
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"error": "registration failed",
+		})		
+		return
+	}
+
+	c.Status(http.StatusCreated)
 }
