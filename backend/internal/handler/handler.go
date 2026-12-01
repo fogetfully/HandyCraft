@@ -59,7 +59,7 @@ func RegisterRoutes(
 	// Routes - подробные описание каждого смотри в контракте
 	// Auth
 	auth.POST("/register", h.register)                   // Регистрация - Создаёт учётную запись и отправляет письмо со ссылкой подтверждения email. Вход невозможен до подтверждения.
-	auth.POST("/verify-email", notImplemented)           // Подтверждение email по токену из письма
+	auth.POST("/verify-email", h.verifyEmail)           // Подтверждение email по токену из письма
 	auth.POST("/resend-verification", notImplemented)    // Повторная отправка письма подтверждения. Всегда отвечает 204, чтобы не раскрывать, есть ли такой email в системе.
 	auth.POST("/login", notImplemented)                  // Вход - Возвращает короткоживущий access-токен в теле ответа. [...]
 	auth.POST("/refresh", notImplemented)                // Обновление access-токена - Использует cookie refreshToken, выдаёт новый access-токен и ротирует refresh-токен (старый становится недействительным).
@@ -220,7 +220,7 @@ func (h *Handler) register(c *gin.Context) {
 	}
 
 	err := h.uc.RegisterUser(c.Request.Context(), usecase.RegisterUserInput{
-		Mail:     request.Mail,
+		Email:    request.Mail,
 		Name:     request.Name,
 		Password: request.Password,
 	})
@@ -233,4 +233,16 @@ func (h *Handler) register(c *gin.Context) {
 	}
 
 	c.Status(http.StatusCreated)
+}
+
+func (h *Handler) verifyEmail(c *gin.Context) {
+	token := c.Query("token")
+	if err:=h.uc.VerifyEmail(c.Request.Context(), token); err!=nil{
+		c.JSON(http.StatusBadRequest, gin.H{
+			"error": err,
+		})
+		return
+	}
+
+	c.Status(http.StatusNoContent)
 }

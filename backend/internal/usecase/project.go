@@ -6,8 +6,11 @@ import (
 	"context"
 	"time"
 	"fmt"
+	"net/smtp"
+	"os"
+	"strconv"
 
-	"base64"
+	"encoding/base64"
     "crypto/rand"
     "encoding/hex"
 	"crypto/sha256"
@@ -75,7 +78,7 @@ func (u *Usecase) RegisterUser(ctx context.Context, input RegisterUserInput) err
 		Email:           input.Email,
 		PasswordHash:    passwordHash,
 		Name:            input.Name,
-		Role:            string(input.Role),
+		Role:            "user",
 		EmailVerifiedAt: nil,
 		CreatedAt:       now,
 		UpdatedAt:       now,
@@ -100,7 +103,47 @@ func (u *Usecase) RegisterUser(ctx context.Context, input RegisterUserInput) err
 
 	verificationURL := fmt.Sprintf("http://localhost:8080/api/v1/auth/verify-email?token=%s",token,)
 
-	err = SendEmail(verificationURL, )
+	err = SendEmail(ctx, verificationURL, input.Email, id)
+
+	return err
+}
+
+func (u *Usecase) VerifyEmail(ctx context.Context, token string) error {
+	now := time.Now().UTC()
+	if err := u.store.VerifyToken(ctx, HashToken(token), now); err!=nil{
+		return err
+	}
+
+	return nil
+}
+
+func SendEmail(ctx context.Context, verificationURL, email string, userID int64) error {
+	if userID <= 0 {
+		return fmt.Errorf("invalid user ID")
+	}
+	host := os.Getenv("SMTP_HOST")
+	port := os.Getenv("SMTP_PORT")
+	username := os.Getenv("SMTP_USER")
+	password := os.Getenv("SMTP_PASSWORD")
+	from := os.Getenv("SMTP_FROM")
+	if host == "" || port == "" || from == "" {
+		return fmt.Errorf("SMTP_HOST, SMTP_PORT and SMTP_FROM must be set")
+	}
+	if _, err := strconv.Atoi(port); err != nil {
+		return fmt.Errorf("invalid SMTP_PORT: %w", err)
+	}
+
+	address := host + ":" + port
+	var auth smtp.Auth
+	if username != "" || password != "" {
+		if username == "" || password == "" {
+			return fmt.Errorf("SMTP_USER and SMTP_PASSWORD must both be set")
+		}
+		auth = smtp.PlainAuth("", username, password, host)
+	}
+
+	message := fmt.Sprintf("To: %s\r\nSubject: Подтверждение адреса электронной почты\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\nЗдравствуйте!\r\n\r\nЧтобы подтвердить адрес электронной почты, перейдите по ссылке:\r\n%s\r\n", email, verificationURL)
+	return smtp.SendMail(address, auth, from, []string{email}, []byte(message))
 }
 
 func GenerateVerificationToken() (string, error) {
@@ -117,6 +160,8 @@ func HashToken(token string) string {
     hash := sha256.Sum256([]byte(token))
     return hex.EncodeToString(hash[:])
 }
+
+
 
 //func (u *Usecase) listPublication(ctx context.Context) {
 //	//
