@@ -10,11 +10,10 @@ type Config struct {
 }
 
 func Must() Config {
-	//addr := os.Getenv("HTTP_ADDR")
-	//if addr == "" {
-	//	addr = ":8080"
-	//}
-	addr := ":8000" // 8080 - порт backend, 3000 - frontend
+	addr := os.Getenv("HTTP_ADDR")
+	if addr == "" {
+		addr = ":8000"
+	}
 
 	databaseURL := os.Getenv("DATABASE_URL")
 

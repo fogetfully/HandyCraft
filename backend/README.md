@@ -3,7 +3,7 @@
 Нужен запущенный Docker Desktop с Linux-контейнерами. Из корня репозитория:
 
 ```powershell
-docker compose up --build
+docker compose --env-file .env.dev up --build
 ```
 
 Команда запускает PostgreSQL 17, применяет SQL-миграции, запускает Go backend
@@ -28,9 +28,17 @@ Backend проверяет соединение с PostgreSQL перед зап�
 Если порт занят, перед запуском задайте другое значение в PowerShell:
 
 ```powershell
-$env:POSTGRES_PORT = '5433'
-# При необходимости также BACKEND_PORT и FRONTEND_PORT.
-docker compose up --build
+$env:BACKEND_PORT = '8081'
+docker compose --env-file .env.dev up --build
+```
+
+В dev backend слушает `8080` внутри контейнера; `BACKEND_PORT` задаёт только
+порт на хосте. Для production используйте `backend/Dockerfile.prod`: приложение
+слушает `8000`. Например, из корня проекта:
+
+```powershell
+docker build -f backend/Dockerfile.prod -t handycraft-backend backend
+docker run --rm --env-file .env.production -p 8000:8000 handycraft-backend
 ```
 
 ## Остановка и сохранение данных
