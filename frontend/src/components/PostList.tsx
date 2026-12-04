@@ -1,5 +1,6 @@
 import type { Post } from "../api/types";
 import PostCard from "./PostCard";
+import "./PostList.css";
 
 type PostListProps = {
   posts: Post[];

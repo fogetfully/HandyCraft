@@ -1,10 +1,10 @@
 :root {
   --text: #28282b;
   --text-h: #060707;
-  --bg: #f0ece8;
+  --bg: #ebe3db;
   --border: #d4bdab;
 
-  --accent: #ff9100;
+  --accent: #CC6C05;
   --accent-bg: rgba(252, 210, 132, 0.15);
   /* --accent-border: rgba(252, 192, 132, 0.5); */
   /* --social-bg: rgba(214, 198, 176, 0.5); */
@@ -63,47 +63,4 @@ h2 {
 
 p {
   margin: 0;
-}
-
-.header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0 30px;
-  border-bottom: 1px solid var(--border);
-}
-
-.main {
-  width: min(100%, 1280px);
-  margin: 0 auto;
-  padding: 24px;
-  box-sizing: border-box;
-}
-
-.post-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
-  gap: 24px;
-  align-items: start;
-}
-
-.post-card {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-  padding: 16px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  box-sizing: border-box;
-}
-
-.line p {
-  display: inline;
-}
-
-@media (max-width: 600px) {
-  .main {
-    padding: 16px;
-  }
 }
