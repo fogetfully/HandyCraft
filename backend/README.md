@@ -28,7 +28,7 @@ Backend проверяет соединение с PostgreSQL перед зап�
 Если порт занят, перед запуском задайте другое значение в PowerShell:
 
 ```powershell
-$env:BACKEND_PORT = '8081'
+$env:BACKEND_PORT = '8081' # если порт 8080 на компьютере уже занят
 docker compose --env-file .env.dev up --build
 ```
 
@@ -38,7 +38,7 @@ docker compose --env-file .env.dev up --build
 
 ```powershell
 docker build -f backend/Dockerfile.prod -t handycraft-backend backend
-docker run --rm --env-file .env.production -p 8000:8000 handycraft-backend
+docker run --rm -e HTTP_ADDR=:8000 -e DATABASE_URL='<database-url>' -p 8000:8000 handycraft-backend
 ```
 
 ## Остановка и сохранение данных
