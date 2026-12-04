@@ -34,6 +34,10 @@ func RegisterRoutes(
 		cfg: cfg,
 	}
 
+	router.Static("/assets", "./dist/assets")
+	router.StaticFile("/", "./dist/index.html")
+	router.NoRoute(func(c *gin.Context) { c.File("./dist/index.html") })
+
 	apiV1 := router.Group("/api/v1")
 	auth := apiV1.Group("/auth")
 	users := apiV1.Group("/users")

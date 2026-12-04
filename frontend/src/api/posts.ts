@@ -2,7 +2,7 @@
 import { feedPage } from "../mocks";
 import type { Post } from "./types";
 
-type FeedPage = {
+export type FeedPage = {
     items: Post[];
     nextCursor: string | null;
 };

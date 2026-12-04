@@ -1,36 +1,16 @@
 
-
-
-import { useEffect, useState } from "react";
 import TaskList from "../components/PostList";
-import { getPosts } from "../api/posts.ts";
+import type { FeedPage } from "../api/posts";
 
+type PostsPageProps = {
+    response: FeedPage | null;
+};
 
-export default function PostsPage() {
-    const [status, setStatus] = useState<
-        "idle" | "loading" | "success" | "error"
-    >("idle");
-    const [posts, setPosts] = useState<Awaited<ReturnType<typeof getPosts>>["items"]>([]);
-
-    async function load() {
-        getPosts()
-            .then((page) => {
-                setPosts(page.items);   // берём items, а не весь объект
-                setStatus("success");
-            })
-            .catch(() => setStatus("error"));
-    }
-
-    useEffect(() => {
-        load();
-    }, []);
-
+export default function PostsPage({ response }: PostsPageProps) {
     return (
         <div>
-            <h1>Posts Page</h1>
             <div className="main">
-                {status === "success" && <TaskList posts={posts} />}
-                {status === "loading" && <h2>...</h2>}
+                {response ? <TaskList posts={response.items} /> : <h2>...</h2>}
             </div>
         </div>
     )
