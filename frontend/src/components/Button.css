@@ -1,0 +1,20 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 2.5em;
+  min-width: 100px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border: 2px solid var(--accent);
+  border-radius: 9999px;
+  color: var(--text-h);
+  background-color: var(--accent-bg);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+
+.button:focus-visible {
+  min-width: 240px;
+}
