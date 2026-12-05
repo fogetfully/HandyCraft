@@ -4,6 +4,7 @@ import (
 	"backend/internal/config"
 	"backend/internal/usecase"
 	"net/http"
+	"errors"
 
 	"github.com/gin-gonic/gin"
 )
@@ -60,7 +61,7 @@ func RegisterRoutes(
 	// Auth
 	auth.POST("/register", h.register)                   // Регистрация - Создаёт учётную запись и отправляет письмо со ссылкой подтверждения email. Вход невозможен до подтверждения.
 	auth.POST("/verify-email", h.verifyEmail)           // Подтверждение email по токену из письма
-	auth.POST("/resend-verification", notImplemented)    // Повторная отправка письма подтверждения. Всегда отвечает 204, чтобы не раскрывать, есть ли такой email в системе.
+	auth.POST("/resend-verification", h.resendVerification)    // Повторная отправка письма подтверждения. Всегда отвечает 204, чтобы не раскрывать, есть ли такой email в системе.
 	auth.POST("/login", notImplemented)                  // Вход - Возвращает короткоживущий access-токен в теле ответа. [...]
 	auth.POST("/refresh", notImplemented)                // Обновление access-токена - Использует cookie refreshToken, выдаёт новый access-токен и ротирует refresh-токен (старый становится недействительным).
 	auth.POST("/logout", notImplemented)                 // Выход - Отзывает refresh-токен и очищает cookie.
@@ -213,9 +214,7 @@ func (h *Handler) createPublication(c *gin.Context) {
 func (h *Handler) register(c *gin.Context) {
 	var request RegisterRequest
 	if err := c.ShouldBindJSON(&request); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{
-			"error": "invalid JSON",
-		})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid JSON"})
 		return
 	}
 
@@ -226,9 +225,7 @@ func (h *Handler) register(c *gin.Context) {
 	})
 
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{
-			"error": "registration failed",
-		})		
+		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
 	}
 
@@ -238,9 +235,34 @@ func (h *Handler) register(c *gin.Context) {
 func (h *Handler) verifyEmail(c *gin.Context) {
 	token := c.Query("token")
 	if err:=h.uc.VerifyEmail(c.Request.Context(), token); err!=nil{
-		c.JSON(http.StatusBadRequest, gin.H{
-			"error": err,
-		})
+		switch {
+			case errors.Is(err, usecase.ErrTokenUndefined):
+				c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
+
+			case errors.Is(err, usecase.ErrTokenExpired):
+				c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+
+			default:
+				c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		}
+		return
+	}
+
+	c.Status(http.StatusNoContent)
+}
+
+func (h *Handler) resendVerification(c *gin.Context) {
+	var request struct {
+		Email string `json:"email" binding:"required,email,max=250"`
+	}
+
+	if err:=c.ShouldBindJSON(&request); err!=nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid JSON"})
+		return			
+	}
+
+	if err := h.uc.ResendVerification(c.Request.Context(), request.Email); err!=nil {
+		c.Status(http.StatusNoContent)
 		return
 	}
 

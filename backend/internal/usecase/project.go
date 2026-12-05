@@ -9,6 +9,7 @@ import (
 	"net/smtp"
 	"os"
 	"strconv"
+	"errors"
 
 	"encoding/base64"
     "crypto/rand"
@@ -30,6 +31,11 @@ type RegisterUserInput struct {
 
 type Role string
 type Sex string
+
+var (
+	ErrTokenExpired = errors.New("Время действия ссылки истекло")
+	ErrTokenUndefined = errors.New("Токен не найден")	
+)
 
 const RoleUser Role = "user"
 
@@ -111,7 +117,14 @@ func (u *Usecase) RegisterUser(ctx context.Context, input RegisterUserInput) err
 func (u *Usecase) VerifyEmail(ctx context.Context, token string) error {
 	now := time.Now().UTC()
 	if err := u.store.VerifyToken(ctx, HashToken(token), now); err!=nil{
-		return err
+		switch {
+			case errors.Is(err, storage.ErrTokenUndefined):
+				return ErrTokenUndefined
+			case errors.Is(err, storage.ErrTokenExpired):
+				return ErrTokenExpired
+			default:
+				return err
+		}
 	}
 
 	return nil
@@ -144,6 +157,33 @@ func SendEmail(ctx context.Context, verificationURL, email string, userID int64)
 
 	message := fmt.Sprintf("To: %s\r\nSubject: Подтверждение адреса электронной почты\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\nЗдравствуйте!\r\n\r\nЧтобы подтвердить адрес электронной почты, перейдите по ссылке:\r\n%s\r\n", email, verificationURL)
 	return smtp.SendMail(address, auth, from, []string{email}, []byte(message))
+}
+
+func (u *Usecase) ResendVerification(ctx context.Context, email string) error{
+	id, err := u.store.CheckEmailVerification(ctx, email)
+
+	if err!=nil {
+		return err
+	}
+
+	token, err := GenerateVerificationToken()
+	if err!=nil {
+		return err
+	}	
+
+	if err:=u.store.SaveToken(ctx, storage.VerificationToken{
+		UserID: id,
+		TokenHash: HashToken(token),
+		ExpiresAt: time.Now().Add(15 * time.Minute),
+	}); err!=nil{
+		return err
+	}
+
+	verificationURL := fmt.Sprintf("http://localhost:8080/api/v1/auth/verify-email?token=%s",token,)
+
+	err = SendEmail(ctx, verificationURL, email, id)
+
+	return err
 }
 
 func GenerateVerificationToken() (string, error) {
