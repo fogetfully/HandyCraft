@@ -1,13 +1,24 @@
 :root {
-  --text: #28282b;
-  --text-h: #060707;
-  --bg: #ebe3db;
-  --border: #d4bdab;
+  --text: #28282b; /* Основной текст страницы и счетчика .counter. */
+  --text-h: #060707; /* Заголовки и ссылки соцсетей в #next-steps. */
+  --bg: #ebe3db; /* Фон страницы и хедера .header. */
+  --border: #d4bdab; /* Разделители #next-steps и .ticks. */
 
-  --accent: #CC6C05;
-  --accent-bg: rgba(252, 210, 132, 0.15);
-  /* --accent-border: rgba(252, 192, 132, 0.5); */
-  /* --social-bg: rgba(214, 198, 176, 0.5); */
+  --accent: #CC6C05; /* Акцент .counter, его focus-рамка и иконка поиска. */
+  --accent-bg: rgba(252, 210, 132, 0.15); /* Фон .counter и кнопок .button. */
+  --accent-border: rgba(252, 192, 132, 0.5); /* Рамка .counter при наведении. */
+  --social-bg: rgba(214, 198, 176, 0.5); /* Фон ссылок соцсетей в #next-steps. */
+  --transparent: transparent; /* Рамки .counter и .ticks, фон поля .header-search. */
+
+  --header-text: #fff; /* Текст логотипа и пунктов меню в .header. */
+  --header-logo-bg: #557C78; /* Фон логотипа .header-logo. */
+  --header-nav-bg: #f7f3ef; /* Общая капсула .header-actions. */
+  --header-nav-border: #ded3cb; /* Тонкая рамка общей капсулы .header-actions. */
+  --header-nav-text: #332f2c; /* Текст поиска, Chats и Profile. */
+  --header-tab-hover: #ead9cf; /* Фон вкладки при наведении в .header-actions. */
+  --header-search-placeholder: rgba(51, 47, 44, 0.55); /* Подсказка поля поиска. */
+  --header-logo-font: "Rockwell Extra Bold", Rockwell, serif;
+  --header-actions-font: var(--sans);
 
 
   --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
@@ -41,6 +52,11 @@
 
 body {
   margin: 0;
+}
+
+.header-actions > .header-button:not(.header-search) {
+  font-family: var(--header-actions-font);
+  font-weight: 600;
 }
 
 h1,
