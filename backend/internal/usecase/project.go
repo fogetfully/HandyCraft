@@ -29,12 +29,31 @@ type RegisterUserInput struct {
 	Password string
 }
 
+type LoginInput struct{
+	Email string
+	Password string
+}
+
+type UserOutput struct {
+	ID    int64
+	Name  string
+	Email string
+	Role  string
+}
+
+type AuthOutput struct {
+	AccessToken string
+	ExpiresIn   time.Time
+	User        UserOutput
+}
+
+//!!!Структуры с ограниченными занчениями: только user/admin например
 type Role string
 type Sex string
 
 var (
 	ErrTokenExpired = errors.New("Время действия ссылки истекло")
-	ErrTokenUndefined = errors.New("Токен не найден")	
+	ErrTokenUndefined = errors.New("Токен не найден")	//!!!Оставить ошибки в usecase, из storage убрать
 )
 
 const RoleUser Role = "user"
@@ -84,7 +103,7 @@ func (u *Usecase) RegisterUser(ctx context.Context, input RegisterUserInput) err
 		Email:           input.Email,
 		PasswordHash:    passwordHash,
 		Name:            input.Name,
-		Role:            "user",
+		Role:            "user",//моно вынести в iota!!!
 		EmailVerifiedAt: nil,
 		CreatedAt:       now,
 		UpdatedAt:       now,
@@ -158,6 +177,7 @@ func SendEmail(ctx context.Context, verificationURL, email string, userID int64)
 	message := fmt.Sprintf("To: %s\r\nSubject: Подтверждение адреса электронной почты\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\nЗдравствуйте!\r\n\r\nЧтобы подтвердить адрес электронной почты, перейдите по ссылке:\r\n%s\r\n", email, verificationURL)
 	return smtp.SendMail(address, auth, from, []string{email}, []byte(message))
 }
+//внутрь письма добавить кнопку!!!!!!!!!
 
 func (u *Usecase) ResendVerification(ctx context.Context, email string) error{
 	id, err := u.store.CheckEmailVerification(ctx, email)
@@ -199,6 +219,36 @@ func GenerateVerificationToken() (string, error) {
 func HashToken(token string) string {
     hash := sha256.Sum256([]byte(token))
     return hex.EncodeToString(hash[:])
+}
+
+func (u *Usecase) Authenticate(ctx context.Context, input LoginInput) (AuthOutput, err) {
+	credentials, err := u.store.GetUserByEmail(ctx, input.Email)
+	if err!=nil {
+		return err
+	}
+
+	err := bcrypt.CompareHashAndPassword(
+		[]byte(credentials.PasswordHash),
+		[]byte(input.Password),
+	)
+	if err != nil {
+		return err
+	}
+
+	if credentials.EmailVerified==false {
+		return err
+	}
+
+	output := AuthOutput{
+		AccessToken: ,
+		ExpiresIn:   time.Now().Add(900),
+		User: UserOutput{
+			ID: credentials.ID,
+			Name: credentials.Name,
+			Email: input.Emailб
+			Role: credentials.Role,
+		}
+	}
 }
 
 

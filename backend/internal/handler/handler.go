@@ -26,6 +26,11 @@ type RegisterRequest struct {
 	Name     string `json:"name" binding:"required,min=1,max=45"`
 }
 
+type LoginRequest struct {
+	Mail     string `json:"email" binding:"required,email,max=250"`
+	Password string `json:"password" binding:"required,min=8,max=128"`	
+}
+
 // notImplemented - заглушка для необъявленных обработчиков роутов
 func notImplemented(c *gin.Context) {
 	c.Status(http.StatusNotImplemented)
@@ -58,11 +63,11 @@ func RegisterRoutes(
 	//images := apiVersion.Group("/images")
 
 	// Routes - подробные описание каждого смотри в контракте
-	// Auth
+	// Auth  !!!регистраци. роутов по отдельным функциям!!!
 	auth.POST("/register", h.register)                   // Регистрация - Создаёт учётную запись и отправляет письмо со ссылкой подтверждения email. Вход невозможен до подтверждения.
 	auth.POST("/verify-email", h.verifyEmail)           // Подтверждение email по токену из письма
 	auth.POST("/resend-verification", h.resendVerification)    // Повторная отправка письма подтверждения. Всегда отвечает 204, чтобы не раскрывать, есть ли такой email в системе.
-	auth.POST("/login", notImplemented)                  // Вход - Возвращает короткоживущий access-токен в теле ответа. [...]
+	auth.POST("/login", h.login)                  // Вход - Возвращает короткоживущий access-токен в теле ответа. [...]
 	auth.POST("/refresh", notImplemented)                // Обновление access-токена - Использует cookie refreshToken, выдаёт новый access-токен и ротирует refresh-токен (старый становится недействительным).
 	auth.POST("/logout", notImplemented)                 // Выход - Отзывает refresh-токен и очищает cookie.
 	auth.POST("/password-reset", notImplemented)         // Запрос на восстановление пароля - Отправляет письмо со ссылкой на сброс. Всегда отвечает 204.
@@ -267,4 +272,18 @@ func (h *Handler) resendVerification(c *gin.Context) {
 	}
 
 	c.Status(http.StatusNoContent)
+}
+
+func (h *Handler) login(c *gin.Context) {
+	var request LoginRequest
+
+	if err:=c.ShouldBindJSON(&request); err!=nil{
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid JSON"})
+		return			
+	}
+
+	tokenData, err := h.uc.Authenticate(c.Request.Context(), usecase.LoginInput{
+		Email: request.Mail,
+		Password: request.Password,
+	})
 }

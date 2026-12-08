@@ -6,8 +6,8 @@ import (
 	"errors"
 	"time"
 
-	"github.com/jmoiron/sqlx"
 	"database/sql"
+	"github.com/jmoiron/sqlx"
 )
 
 type Storage struct {
@@ -17,7 +17,6 @@ type Storage struct {
 
 var ErrTokenExpired = errors.New("Время действия ссылки истекло")
 var ErrTokenUndefined = errors.New("Токен не найден")
-
 
 func (s *Storage) CreateUser(ctx context.Context, user NewUser) (int64, error) {
 	const query = `
@@ -53,7 +52,7 @@ func (s *Storage) SaveToken(ctx context.Context, token VerificationToken) error 
 			token_hash = EXCLUDED.token_hash,
 			expires_at = EXCLUDED.expires_at`
 
-	_, err := s.db.ExecContext(ctx, query, 
+	_, err := s.db.ExecContext(ctx, query,
 		token.UserID,
 		token.TokenHash,
 		token.ExpiresAt,
@@ -68,12 +67,12 @@ func (s *Storage) VerifyToken(ctx context.Context, tokenHash string, now time.Ti
 
 	const query = `SELECT user_id, expires_at FROM tokens WHERE token_hash = $1`
 
-	if err := s.db.QueryRowxContext(ctx, query, tokenHash).Scan(&id, &expiresAt); err!=nil{
+	if err := s.db.QueryRowxContext(ctx, query, tokenHash).Scan(&id, &expiresAt); err != nil {
 		switch {
-			case errors.Is(err, sql.ErrNoRows): 
-				return ErrTokenUndefined
-			default:
-				return err
+		case errors.Is(err, sql.ErrNoRows):
+			return ErrTokenUndefined
+		default:
+			return err
 		}
 	}
 
@@ -83,7 +82,7 @@ func (s *Storage) VerifyToken(ctx context.Context, tokenHash string, now time.Ti
 
 	const queryUpdate = `UPDATE "Users" SET "EmailVerified" = TRUE WHERE "UserID" = $1`
 
-	if _, err := s.db.ExecContext(ctx, queryUpdate, id); err!=nil {
+	if _, err := s.db.ExecContext(ctx, queryUpdate, id); err != nil {
 		return err
 	}
 
@@ -103,6 +102,28 @@ func (s *Storage) CheckEmailVerification(ctx context.Context, email string) (int
 	return id, err
 }
 
+func (s *Storage) LoginUser(ctx context.Context, email string) (UserCredentials, error) {
+	const query = `
+		SELECT "UserID", "Name", "password", "EmailVerified", "Role"
+		FROM "Users"
+		WHERE "email" = $1
+	`
+
+	var credentials UserCredentials
+	err := s.db.QueryRowxContext(ctx, query, email).Scan(
+		&credentials.ID,
+		&credentials.Name,
+		&credentials.PasswordHash,
+		&credentials.EmailVerified,
+		&credentials.Role,
+	)
+	if err != nil {
+		return UserCredentials{}, err
+	}
+
+	return credentials, nil
+}
+
 type NewUser struct {
 	Email           string
 	PasswordHash    string
@@ -113,9 +134,17 @@ type NewUser struct {
 	UpdatedAt       time.Time
 }
 
+type UserCredentials struct {
+	ID            int64
+	Name          string
+	PasswordHash  string
+	EmailVerified bool
+	Role          string
+}
+
 type User struct {
 	Email           string
-	PasswordHash    string 
+	PasswordHash    string
 	Name            string
 	About           *string
 	City            *string
