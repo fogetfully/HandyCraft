@@ -19,6 +19,103 @@ type CreatePublicationRequest struct {
 	Title  string `json:"title" binding:"omitempty,max=100"`
 }
 
+var demoPublications = []gin.H{
+	{
+		"id": 1, "type": "idea", "author": gin.H{"id": 3, "name": "Игорь Бельский"},
+		"title": "Подставка под книгу из дуба", "description": "Складная подставка из одного куска дерева. Думаю добавить узорную резьбу — какой орнамент вам нравится?",
+		"images": []gin.H{{"id": 1, "url": "https://picsum.photos/seed/handycraft-bookstand/800/600", "width": 800, "height": 600}},
+		"status": "active", "likesCount": 18, "commentsCount": 4, "createdAt": "2026-12-06T10:00:00Z",
+	},
+	{
+		"id": 2, "type": "product", "author": gin.H{"id": 2, "name": "Марина Ветрова"},
+		"title": "Шерстяные носки из мериноса", "description": "Мягкие носки ручной вязки, молочный цвет с серой полоской. Размер 36–38.",
+		"width": 800, "height": 600}},
+		"status": "active", "likesCount": 12, "commentsCount": 3, "createdAt": "2026-12-05T16:30:00Z",
+		"price": 1200, "quantity": 8, "inStock": true,
+	},
+	{
+		"id": 3, "type": "order", "author": gin.H{"id": 1, "name": "Анна Соколова"},
+		"title": "Плед крупной вязки, 130×180 см", "description": "Ищу мастера, который свяжет мягкий плед в графитовом или тёмно-зелёном цвете.",
+		"images": []gin.H{{"id": 3, "url": "https://picsum.photos/seed/handycraft-blanket/800/600", "width": 800, "height": 600}},
+		"status": "active", "likesCount": 7, "commentsCount": 2, "createdAt": "2026-12-04T11:20:00Z",
+		"desiredDeadline": "2026-12-25", "desiredPayment": 6000,
+	},
+	{
+		"id": 4, "type": "product", "author": gin.H{"id": 3, "name": "Игорь Бельский"},
+		"title": "Кожаный картхолдер ручной работы", "description": "Натуральная кожа, седельный шов вощёной нитью. Вмещает до шести карт.",
+		"images": []gin.H{{"id": 4, "url": "https://picsum.photos/seed/handycraft-cardholder/800/600", "width": 800, "height": 600}},
+		"status": "active", "likesCount": 24, "commentsCount": 3, "createdAt": "2026-12-03T09:10:00Z",
+		"price": 2800, "quantity": 3, "inStock": true,
+	},
+	{
+		"id": 5, "type": "idea", "author": gin.H{"id": 2, "name": "Марина Ветрова"},
+		"title": "Натуральное окрашивание пряжи", "description": "Попробовала покрасить шерсть луковой шелухой — получился красивый тёплый золотистый оттенок.",
+		"images": []gin.H{{"id": 5, "url": "https://picsum.photos/seed/handycraft-yarn/800/600", "width": 800, "height": 600}},
+		"status": "active", "likesCount": 31, "commentsCount": 6, "createdAt": "2026-12-02T18:05:00Z",
+	},
+	{
+		"id": 6, "type": "product", "author": gin.H{"id": 1, "name": "Анна Соколова"},
+		"title": "Набор вышитых открыток", "description": "Пять открыток на крафтовой бумаге с вышивкой: лисы, грибы и ёжики. Конверты в комплекте.",
+		"images": []gin.H{{"id": 6, "url": "https://picsum.photos/seed/handycraft-cards/800/600", "width": 800, "height": 600}},
+		"status": "active", "likesCount": 9, "commentsCount": 2, "createdAt": "2026-12-01T14:45:00Z",
+		"price": 900, "quantity": 12, "inStock": true,
+	},
+	{
+		"id": 7, "type": "order", "author": gin.H{"id": 2, "name": "Марина Ветрова"},
+		"title": "Шкатулка для крючков и спиц", "description": "Нужна деревянная шкатулка с отделениями для инструментов разной длины. Предпочтительно ясень или берёза.",
+		"images": []gin.H{{"id": 7, "url": "https://picsum.photos/seed/handycraft-box/800/600", "width": 800, "height": 600}},
+		"status": "active", "likesCount": 5, "commentsCount": 2, "createdAt": "2026-11-30T13:00:00Z",
+		"desiredDeadline": nil, "desiredPayment": 4000,
+	},
+	{
+		"id": 8, "type": "product", "author": gin.H{"id": 2, "name": "Марина Ветрова"},
+		"title": "Мягкий снуд из альпаки", "description": "Двойной снуд из альпаки с шёлком. Тёплый, лёгкий и очень мягкий — остался один экземпляр.",
+		"images": []gin.H{{"id": 8, "url": "https://picsum.photos/seed/handycraft-snood/800/600", "width": 800, "height": 600}},
+		"status": "active", "likesCount": 21, "commentsCount": 4, "createdAt": "2026-11-29T10:20:00Z",
+		"price": 3200, "quantity": 1, "inStock": true,
+	},
+	{
+		"id": 9, "type": "idea", "author": gin.H{"id": 1, "name": "Анна Соколова"},
+		"title": "Вышивка портрета любимого питомца", "description": "Хочу попробовать вышивать гладью портреты по фотографиям. Какой формат был бы удобнее?",
+		"images": []gin.H{{"id": 9, "url": "https://picsum.photos/seed/handycraft-embroidery/800/600", "width": 800, "height": 600}},
+		"status": "active", "likesCount": 27, "commentsCount": 5, "createdAt": "2026-11-28T19:00:00Z",
+	},
+	{
+		"id": 10, "type": "product", "author": gin.H{"id": 3, "name": "Игорь Бельский"},
+		"title": "Разделочная доска из ореха", "description": "Орех, пропитка льняным маслом и воском. Размер 40×22 см, толщина 3 см.",
+		"images": []gin.H{{"id": 10, "url": "https://picsum.photos/seed/handycraft-board/800/600", "width": 800, "height": 600}},
+		"status": "active", "likesCount": 15, "commentsCount": 1, "createdAt": "2026-11-27T08:00:00Z",
+		"price": 2400, "quantity": 0, "inStock": false,
+	},
+	{
+		"id": 11, "type": "order", "author": gin.H{"id": 1, "name": "Анна Соколова"},
+		"title": "Свитер для таксы, горчичный цвет", "description": "Нужен мягкий тёплый свитер для таксы. Мерки и референс пришлю мастеру.",
+		"images": []gin.H{{"id": 11, "url": "https://picsum.photos/seed/handycraft-dog-sweater/800/600", "width": 800, "height": 600}},
+		"status": "active", "likesCount": 7, "commentsCount": 6, "createdAt": "2026-11-26T09:15:00Z",
+		"desiredDeadline": "2026-12-20", "desiredPayment": 3500,
+	},
+	{
+		"id": 12, "type": "idea", "author": gin.H{"id": 3, "name": "Игорь Бельский"},
+		"title": "Кожаный чехол для блокнота", "description": "Планирую делать чехлы для блокнотов A5 со сменным блоком и тиснением на заказ.",
+		"images": []gin.H{{"id": 12, "url": "https://picsum.photos/seed/handycraft-notebook/800/600", "width": 800, "height": 600}},
+		"status": "active", "likesCount": 11, "commentsCount": 2, "createdAt": "2026-11-25T15:40:00Z",
+	},
+	{
+		"id": 13, "type": "product", "author": gin.H{"id": 2, "name": "Марина Ветрова"},
+		"title": "Вязаный зайчик в свитере", "description": "Игрушка ручной работы высотой 22 см, с мягким наполнителем.",
+		"images": []gin.H{{"id": 13, "url": "https://picsum.photos/seed/handycraft-bunny/800/600", "width": 800, "height": 600}},
+		"status": "active", "likesCount": 19, "commentsCount": 5, "createdAt": "2026-11-24T11:00:00Z",
+		"price": 1800, "quantity": 2, "inStock": true,
+	},
+	{
+		"id": 14, "type": "order", "author": gin.H{"id": 1, "name": "Анна Соколова"},
+		"title": "Монограмма на льняной скатерти", "description": "Нужно вышить две буквы в углу скатерти. Цвет нитей и сроки обсудим.",
+		"images": []gin.H{{"id": 14, "url": "https://picsum.photos/seed/handycraft-tablecloth/800/600", "width": 800, "height": 600}},
+		"status": "active", "likesCount": 1, "commentsCount": 0, "createdAt": "2026-11-23T12:10:00Z",
+		"desiredDeadline": nil, "desiredPayment": nil,
+	},
+}
+
 // notImplemented - заглушка для необъявленных обработчиков роутов
 func notImplemented(c *gin.Context) {
 	c.Status(http.StatusNotImplemented)
@@ -121,24 +218,8 @@ func RegisterRoutes(
 // listPublications - лента публикаций - возвращает только публикации со статусом active, от новых к старым. Без фильтров отдаются все типы. Фильтр city сравнивается с городом автора публикации.
 // Добавить: проверка на active, стандартная сортировка по дате, фильтры.
 func (h *Handler) listPublications(c *gin.Context) {
-	// mock
 	c.JSON(http.StatusOK, gin.H{
-		"items": []gin.H{
-			{
-				"id":   1,
-				"type": "idea",
-				"author": gin.H{
-					"id":   1,
-					"name": "Иван",
-				},
-				"title":         "Деревянный стол",
-				"status":        "active",
-				"images":        []gin.H{},
-				"likesCount":    0,
-				"commentsCount": 0,
-				"createdAt":     "2026-11-19T10:00:00Z",
-			},
-		},
+		"items":      demoPublications,
 		"nextCursor": nil,
 	})
 }
@@ -157,20 +238,7 @@ func (h *Handler) publicationByID(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{
-		"id":   1,
-		"type": "idea",
-		"author": gin.H{
-			"id":   1,
-			"name": "Иван",
-		},
-		"title":         "Деревянный стол",
-		"status":        "active",
-		"images":        []gin.H{},
-		"likesCount":    0,
-		"commentsCount": 0,
-		"createdAt":     "2026-11-19T10:00:00Z",
-	})
+	c.JSON(http.StatusOK, demoPublications[0])
 }
 
 // createPublication - создание публикации - тип определяется полем type и после создания не меняется. Поле status по умолчанию active. Для draft обязателен только type, остальные поля можно не заполнять. Для active обязательны title и, для товара, quantity.
