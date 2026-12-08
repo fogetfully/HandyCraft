@@ -1,6 +1,4 @@
 .post-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
-  gap: 24px;
-  align-items: start;
+  columns: 280px 3;
+  column-gap: 24px;
 }

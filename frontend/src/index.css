@@ -11,7 +11,7 @@
   --transparent: transparent; /* Рамки .counter и .ticks, фон поля .header-search. */
 
   --header-text: #fff; /* Текст логотипа и пунктов меню в .header. */
-  --header-logo-bg: #557C78; /* Фон логотипа .header-logo. */
+  --header-logo-bg: #CC6C05; /* Фон логотипа .header-logo. */
   --header-nav-bg: #f7f3ef; /* Общая капсула .header-actions. */
   --header-nav-border: #ded3cb; /* Тонкая рамка общей капсулы .header-actions. */
   --header-nav-text: #332f2c; /* Текст поиска, Chats и Profile. */

@@ -20,9 +20,9 @@
   padding: 0 24px;
   border-radius: 0 0 24px 0;
   background-color: color-mix(in srgb, var(--header-logo-bg) 82%, transparent);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
-  box-shadow: 0 12px 30px color-mix(in srgb, var(--header-logo-bg) 32%, transparent);
+  /* -webkit-backdrop-filter: blur(14px); */
+  /* backdrop-filter: blur(14px); */
+  /* box-shadow: 0 12px 30px color-mix(in srgb, var(--header-logo-bg) 32%, transparent); */
   text-decoration: none;
 }
 
