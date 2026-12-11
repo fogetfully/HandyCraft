@@ -12,7 +12,7 @@ type Config struct {
 func Must() Config {
 	addr := os.Getenv("HTTP_ADDR")
 	if addr == "" {
-		addr = ":8000"
+		addr = "0.0.0.0:8000"
 	}
 
 	databaseURL := os.Getenv("DATABASE_URL")

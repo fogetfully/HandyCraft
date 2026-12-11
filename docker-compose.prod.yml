@@ -1,0 +1,21 @@
+services:
+  migrate:
+    image: migrate/migrate:v4.20.1
+    volumes:
+      - ./backend/migrations:/migrations:ro
+    entrypoint:
+      - migrate
+      - -path=/migrations
+      - -database=${DATABASE_URL:?Set DATABASE_URL in .env.server}
+    command: ["up"]
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.prod
+    restart: unless-stopped
+    ports:
+      - "0.0.0.0:${BACKEND_PORT:-8000}:8000"
+    environment:
+      HTTP_ADDR: 0.0.0.0:8000
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env.server}

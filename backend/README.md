@@ -39,15 +39,6 @@ $env:BACKEND_PORT = '8081' # если порт 8080 на компьютере у
 docker compose --env-file .env.dev up --build
 ```
 
-В dev backend слушает `8080` внутри контейнера; `BACKEND_PORT` задаёт только
-порт на хосте. Для production используйте `backend/Dockerfile.prod`: приложение
-слушает `8000`. Например, из корня проекта:
-
-```powershell
-docker build -f backend/Dockerfile.prod -t handycraft-backend backend
-docker run --rm -e HTTP_ADDR=:8000 -e DATABASE_URL='<database-url>' -p 8000:8000 handycraft-backend
-```
-
 ## Остановка и сохранение данных
 
 Для фонового запуска используйте `docker compose up --build -d`.
