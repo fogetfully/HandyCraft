@@ -42,7 +42,13 @@ func run() error {
 		}
 	}()
 
-	router := gin.Default()
+	router := gin.New()
+
+	// Подключаем логирование HTTP-запросов.
+	router.Use(gin.Logger())
+
+	// Подключаем собственную обработку panic.
+	router.Use(gin.CustomRecovery(handler.Recover))
 
 	router.Use(cors.New(cors.Config{ // router.Use подключает middleware к маршрутизатору, cors.New создаёт CORS middleware, cors.Config{} - структура с настройками CORS
 		AllowOrigins:     []string{"http://localhost:5173", "http://127.0.0.1:5173"},   // Разрешённые адреса фронта
