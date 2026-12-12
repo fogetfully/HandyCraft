@@ -3,8 +3,8 @@ package handler
 import (
 	"backend/internal/config"
 	"backend/internal/usecase"
-	"net/http"
 	"errors"
+	"net/http"
 
 	"github.com/gin-gonic/gin"
 )
@@ -28,12 +28,15 @@ type RegisterRequest struct {
 
 type LoginRequest struct {
 	Mail     string `json:"email" binding:"required,email,max=250"`
-	Password string `json:"password" binding:"required,min=8,max=128"`	
+	Password string `json:"password" binding:"required,min=8,max=128"`
 }
 
-// notImplemented - заглушка для необъявленных обработчиков роутов
+// notImplemented — заглушка для ещё не реализованных обработчиков.
 func notImplemented(c *gin.Context) {
-	c.Status(http.StatusNotImplemented)
+	writeProblem(c, Problem{
+		Title:  "Метод ещё не реализован",
+		Status: http.StatusNotImplemented,
+	})
 }
 
 func RegisterRoutes(
@@ -45,6 +48,25 @@ func RegisterRoutes(
 		uc:  uc,
 		cfg: cfg,
 	}
+
+	// Включаем обработку неподдерживаемых HTTP-методов.
+	router.HandleMethodNotAllowed = true
+
+	// Обработка несуществующих маршрутов.
+	router.NoRoute(func(c *gin.Context) {
+		writeProblem(c, Problem{
+			Title:  "Маршрут не найден",
+			Status: http.StatusNotFound,
+		})
+	})
+
+	// Обработка неподдерживаемых HTTP-методов.
+	router.NoMethod(func(c *gin.Context) {
+		writeProblem(c, Problem{
+			Title:  "HTTP-метод не поддерживается",
+			Status: http.StatusMethodNotAllowed,
+		})
+	})
 
 	// Версии API. Можем добавить сколько угодно, затем нужную версию сделать активной через apiVersion := нужная версия (см. активная версия ниже).
 	// Для поддержки нескольких версий одновременно нужно настроить роуты для другой версии, а не просто поменять активную версию на другую.
@@ -64,14 +86,14 @@ func RegisterRoutes(
 
 	// Routes - подробные описание каждого смотри в контракте
 	// Auth  !!!регистраци. роутов по отдельным функциям!!!
-	auth.POST("/register", h.register)                   // Регистрация - Создаёт учётную запись и отправляет письмо со ссылкой подтверждения email. Вход невозможен до подтверждения.
-	auth.POST("/verify-email", h.verifyEmail)           // Подтверждение email по токену из письма
-	auth.POST("/resend-verification", h.resendVerification)    // Повторная отправка письма подтверждения. Всегда отвечает 204, чтобы не раскрывать, есть ли такой email в системе.
-	auth.POST("/login", h.login)                  // Вход - Возвращает короткоживущий access-токен в теле ответа. [...]
-	auth.POST("/refresh", notImplemented)                // Обновление access-токена - Использует cookie refreshToken, выдаёт новый access-токен и ротирует refresh-токен (старый становится недействительным).
-	auth.POST("/logout", notImplemented)                 // Выход - Отзывает refresh-токен и очищает cookie.
-	auth.POST("/password-reset", notImplemented)         // Запрос на восстановление пароля - Отправляет письмо со ссылкой на сброс. Всегда отвечает 204.
-	auth.POST("/password-reset/confirm", notImplemented) // Установка нового пароля по токену из письма - После успеха все refresh-токены пользователя отзываются.
+	auth.POST("/register", h.register)                      // Регистрация - Создаёт учётную запись и отправляет письмо со ссылкой подтверждения email. Вход невозможен до подтверждения.
+	auth.POST("/verify-email", h.verifyEmail)               // Подтверждение email по токену из письма
+	auth.POST("/resend-verification", h.resendVerification) // Повторная отправка письма подтверждения. Всегда отвечает 204, чтобы не раскрывать, есть ли такой email в системе.
+	auth.POST("/login", h.login)                            // Вход - Возвращает короткоживущий access-токен в теле ответа. [...]
+	auth.POST("/refresh", notImplemented)                   // Обновление access-токена - Использует cookie refreshToken, выдаёт новый access-токен и ротирует refresh-токен (старый становится недействительным).
+	auth.POST("/logout", notImplemented)                    // Выход - Отзывает refresh-токен и очищает cookie.
+	auth.POST("/password-reset", notImplemented)            // Запрос на восстановление пароля - Отправляет письмо со ссылкой на сброс. Всегда отвечает 204.
+	auth.POST("/password-reset/confirm", notImplemented)    // Установка нового пароля по токену из письма - После успеха все refresh-токены пользователя отзываются.
 
 	// Users
 	users.GET("/me", notImplemented)            // Мой профиль.
@@ -160,11 +182,11 @@ func (h *Handler) listPublications(c *gin.Context) {
 func (h *Handler) publicationByID(c *gin.Context) {
 	id := c.Param("postId")
 	// mock
+	// Возвращаем ошибку, если публикация не найдена.
 	if id != "1" {
-		c.Header("Content-Type", "application/problem+json")
-		c.JSON(http.StatusNotFound, gin.H{
-			"title":  "Публикация не найдена",
-			"status": http.StatusNotFound,
+		writeProblem(c, Problem{
+			Title:  "Публикация не найдена",
+			Status: http.StatusNotFound,
 		})
 		return
 	}
@@ -190,9 +212,12 @@ func (h *Handler) publicationByID(c *gin.Context) {
 func (h *Handler) createPublication(c *gin.Context) {
 	// mock
 	var request CreatePublicationRequest
+	// Проверяем тело запроса и обрабатываем ошибки.
 	if err := c.ShouldBindJSON(&request); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{
-			"error": "invalid JSON",
+		writeJSONBindError(c, err, map[string]string{
+			"Type":   "type",
+			"Status": "status",
+			"Title":  "title",
 		})
 		return
 	}
@@ -200,11 +225,18 @@ func (h *Handler) createPublication(c *gin.Context) {
 		request.Status = "active"
 	}
 
+	// Проверяем наличие названия у активной публикации.
 	if request.Status == "active" && request.Title == "" {
-		c.Header("Content-Type", "application/problem+json")
-		c.JSON(http.StatusUnprocessableEntity, gin.H{
-			"title":  "Для активной публикации обязательно название",
-			"status": http.StatusUnprocessableEntity,
+		writeProblem(c, Problem{
+			Title:  "Для активной публикации обязательно название",
+			Status: http.StatusUnprocessableEntity,
+			Code:   "validation_failed",
+			Errors: []FieldError{
+				{
+					Field:   "title",
+					Message: "Обязательное поле",
+				},
+			},
 		})
 		return
 	}
@@ -219,7 +251,11 @@ func (h *Handler) createPublication(c *gin.Context) {
 func (h *Handler) register(c *gin.Context) {
 	var request RegisterRequest
 	if err := c.ShouldBindJSON(&request); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid JSON"})
+		writeJSONBindError(c, err, map[string]string{
+			"Mail":     "email",
+			"Password": "password",
+			"Name":     "name",
+		})
 		return
 	}
 
@@ -230,7 +266,10 @@ func (h *Handler) register(c *gin.Context) {
 	})
 
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		writeProblem(c, Problem{
+			Title:  "Внутренняя ошибка сервера",
+			Status: http.StatusInternalServerError,
+		})
 		return
 	}
 
@@ -239,16 +278,25 @@ func (h *Handler) register(c *gin.Context) {
 
 func (h *Handler) verifyEmail(c *gin.Context) {
 	token := c.Query("token")
-	if err:=h.uc.VerifyEmail(c.Request.Context(), token); err!=nil{
+	if err := h.uc.VerifyEmail(c.Request.Context(), token); err != nil {
 		switch {
-			case errors.Is(err, usecase.ErrTokenUndefined):
-				c.JSON(http.StatusNotFound, gin.H{"error": err.Error()})
+		case errors.Is(err, usecase.ErrTokenUndefined):
+			writeProblem(c, Problem{
+				Title:  "Токен подтверждения не найден",
+				Status: http.StatusNotFound,
+			})
 
-			case errors.Is(err, usecase.ErrTokenExpired):
-				c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		case errors.Is(err, usecase.ErrTokenExpired):
+			writeProblem(c, Problem{
+				Title:  "Срок действия ссылки истёк",
+				Status: http.StatusBadRequest,
+			})
 
-			default:
-				c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		default:
+			writeProblem(c, Problem{
+				Title:  "Внутренняя ошибка сервера",
+				Status: http.StatusInternalServerError,
+			})
 		}
 		return
 	}
@@ -261,12 +309,14 @@ func (h *Handler) resendVerification(c *gin.Context) {
 		Email string `json:"email" binding:"required,email,max=250"`
 	}
 
-	if err:=c.ShouldBindJSON(&request); err!=nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid JSON"})
-		return			
+	if err := c.ShouldBindJSON(&request); err != nil {
+		writeJSONBindError(c, err, map[string]string{
+			"Email": "email",
+		})
+		return
 	}
 
-	if err := h.uc.ResendVerification(c.Request.Context(), request.Email); err!=nil {
+	if err := h.uc.ResendVerification(c.Request.Context(), request.Email); err != nil {
 		c.Status(http.StatusNoContent)
 		return
 	}
@@ -277,13 +327,16 @@ func (h *Handler) resendVerification(c *gin.Context) {
 func (h *Handler) login(c *gin.Context) {
 	var request LoginRequest
 
-	if err:=c.ShouldBindJSON(&request); err!=nil{
-		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid JSON"})
-		return			
+	if err := c.ShouldBindJSON(&request); err != nil {
+		writeJSONBindError(c, err, map[string]string{
+			"Mail":     "email",
+			"Password": "password",
+		})
+		return
 	}
 
 	tokenData, err := h.uc.Authenticate(c.Request.Context(), usecase.LoginInput{
-		Email: request.Mail,
+		Email:    request.Mail,
 		Password: request.Password,
 	})
 }

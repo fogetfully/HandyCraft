@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
 	"github.com/jmoiron/sqlx"
 	_ "github.com/lib/pq" // Знак _ означает, что пакет подключается для регистрации драйвера: напрямую его функции мы не вызываем.
@@ -41,7 +42,21 @@ func run() error {
 		}
 	}()
 
-	router := gin.Default()
+	router := gin.New()
+
+	// Подключаем логирование HTTP-запросов.
+	router.Use(gin.Logger())
+
+	// Подключаем собственную обработку panic.
+	router.Use(gin.CustomRecovery(handler.Recover))
+
+	router.Use(cors.New(cors.Config{ // router.Use подключает middleware к маршрутизатору, cors.New создаёт CORS middleware, cors.Config{} - структура с настройками CORS
+		AllowOrigins:     []string{"http://localhost:5173", "http://127.0.0.1:5173"},   // Разрешённые адреса фронта
+		AllowMethods:     []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"}, // Разрешённые http-методы
+		AllowHeaders:     []string{"Origin", "Content-Type", "Authorization"},          // Разрешённые заголовки запросов
+		AllowCredentials: true,                                                         // Разрешает запросы с cookies и другими учётными данными
+	}))
+
 	store := storage.New(db, cfg)
 	uc := usecase.New(store, cfg)
 
