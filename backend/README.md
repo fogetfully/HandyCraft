@@ -40,10 +40,11 @@ BACKEND_PORT=8081
 
 ## Запуск на сервере
 
-Серверный профиль использует PostgreSQL, доступный по сети с сервера. Скопируйте
-`.env.server.example` в `.env.server`, укажите в `DATABASE_URL` адрес базы,
-логин и пароль. Если пароль содержит специальные символы, URL-кодируйте их.
-Файл `.env.server` не добавляйте в Git.
+Серверный профиль запускает PostgreSQL 17, миграции, backend и frontend в Docker
+на одном сервере. Скопируйте `.env.server.example` в `.env.server` и задайте
+сильный случайный пароль из букв и цифр. Файл `.env.server` не добавляйте в Git.
+База доступна только внутри сети Compose и сохраняет данные в томе
+`postgres_server_data`.
 
 Из корня репозитория запустите:
 
@@ -51,20 +52,25 @@ BACKEND_PORT=8081
 docker compose --profile server --env-file .env.server up --build -d
 ```
 
-Backend слушает `0.0.0.0:8000`, и Compose публикует этот порт на сервере.
-Убедитесь, что входящий TCP-порт `8000` разрешён в firewall сервера.
-Проверить состояние и посмотреть журнал можно командами:
+Frontend будет доступен по `http://<публичный-IP-сервера>/`. Разрешите входящий
+TCP-порт `80` в firewall. PostgreSQL и backend не публикуют порты наружу:
+frontend обращается к backend, а backend и миграции — к PostgreSQL по внутренней
+сети Compose. Проверить состояние и журналы можно командами:
 
 ```sh
 docker compose --profile server --env-file .env.server ps
 docker compose --profile server --env-file .env.server logs -f backend-server
+docker compose --profile server --env-file .env.server logs migrate-server db-server
 ```
 
-Остановить серверный Compose-проект, не затрагивая внешнюю базу:
+Остановить контейнеры, сохранив данные базы:
 
 ```sh
 docker compose --profile server --env-file .env.server down
 ```
+
+Не добавляйте `--volumes` к этой команде, если хотите сохранить данные
+PostgreSQL.
 
 ## Остановка и сохранение данных
 

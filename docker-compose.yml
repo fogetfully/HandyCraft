@@ -61,15 +61,35 @@ services:
     depends_on:
       - backend
 
+  db-server:
+    profiles: ["server"]
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env.server}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env.server}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.server}
+    volumes:
+      - postgres_server_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
   migrate-server:
     profiles: ["server"]
     image: migrate/migrate:v4.20.1
+    depends_on:
+      db-server:
+        condition: service_healthy
     volumes:
       - ./backend/migrations:/migrations:ro
     entrypoint:
       - migrate
       - -path=/migrations
-      - -database=${DATABASE_URL:-}
+      - -database=postgres://${POSTGRES_USER:?Set POSTGRES_USER in .env.server}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.server}@db-server:5432/${POSTGRES_DB:?Set POSTGRES_DB in .env.server}?sslmode=disable
     command: ["up"]
     restart: "no"
 
@@ -79,11 +99,9 @@ services:
       context: ./backend
       dockerfile: Dockerfile.prod
     restart: unless-stopped
-    ports:
-      - "0.0.0.0:8000:8000"
     environment:
       HTTP_ADDR: 0.0.0.0:8000
-      DATABASE_URL: ${DATABASE_URL:-}
+      DATABASE_URL: "postgres://${POSTGRES_USER:?Set POSTGRES_USER in .env.server}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.server}@db-server:5432/${POSTGRES_DB:?Set POSTGRES_DB in .env.server}?sslmode=disable"
     depends_on:
       migrate-server:
         condition: service_completed_successfully
@@ -104,3 +122,4 @@ services:
 
 volumes:
   postgres_data:
+  postgres_server_data:
