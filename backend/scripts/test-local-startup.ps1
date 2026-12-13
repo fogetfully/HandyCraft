@@ -6,7 +6,7 @@ $portNames = @('POSTGRES_PORT', 'BACKEND_PORT', 'FRONTEND_PORT')
 $savedPorts = @{}
 
 function Invoke-TestCompose {
-    & docker compose -f $composeFile -p $projectName @args
+    & docker compose -f $composeFile -p $projectName --profile dev @args
     if ($LASTEXITCODE -ne 0) {
         throw "Startup test command failed (exit $LASTEXITCODE): $args"
     }
