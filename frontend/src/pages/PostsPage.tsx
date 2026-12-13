@@ -2,6 +2,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { Alert, Box, Button, CircularProgress } from "@mui/material";
 import PostList from "../components/PostList";
 import { getPosts } from "../api/posts";
+import "./PostsPage.css";
 
 export default function PostsPage() {
   const {

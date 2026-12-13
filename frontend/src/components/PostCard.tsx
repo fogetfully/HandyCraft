@@ -1,4 +1,5 @@
 import type { Post } from "../api/types"
+import "./PostCard.css";
 
 type PostCardProps = {
     post: Post
