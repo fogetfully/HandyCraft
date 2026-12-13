@@ -1,5 +1,6 @@
-import { Route, Routes } from "react-router";
+import { Navigate, Route, Routes } from "react-router";
 import Header from "./components/Header";
+import { useCurrentUser } from "./hooks/useCurrentUser";
 
 import HomePage from "./pages/StartPage";
 import PostsPage from "./pages/PostsPage";
@@ -11,6 +12,11 @@ import AddPostPage from "./pages/AddPostPage";
 import RegisterPage from "./pages/RegisterPage";
 import LoginPage from "./pages/LoginPage";
 
+function HomeRoute() {
+  const { data: user } = useCurrentUser();
+  return user ? <Navigate to="/posts" replace /> : <HomePage />;
+}
+
 function App() {
 
   return (
@@ -19,7 +25,7 @@ function App() {
 
       <Routes>
 
-        <Route path={"/"} element={<HomePage />} />
+        <Route path={"/"} element={<HomeRoute />} />
         <Route path={"posts"} element={<PostsPage />} />
         <Route path={"posts/:id"} element={< PostsDetailPage />} />
         <Route path={"chats"} element={< ChatsPage />} />

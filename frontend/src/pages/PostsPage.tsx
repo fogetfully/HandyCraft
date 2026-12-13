@@ -1,10 +1,36 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Alert, Box, Button, CircularProgress } from "@mui/material";
+import { useLocation } from "react-router";
 import PostList from "../components/PostList";
 import { getPosts } from "../api/posts";
 import "./PostsPage.css";
 
 export default function PostsPage() {
+  const location = useLocation();
+  const routeState = location.state;
+  const registrationNotice =
+    routeState !== null &&
+    typeof routeState === "object" &&
+    "registrationNotice" in routeState &&
+    typeof routeState.registrationNotice === "string"
+      ? routeState.registrationNotice
+      : null;
+  const registrationAlert = registrationNotice ? (
+    <Alert
+      icon={false}
+      severity="info"
+      sx={{
+        bgcolor: "var(--header-nav-bg)",
+        border: "1px solid var(--header-nav-border)",
+        borderRadius: "14px",
+        boxShadow: "none",
+        color: "var(--text)",
+        mb: 2,
+      }}
+    >
+      {registrationNotice}
+    </Alert>
+  ) : null;
   const {
     data,
     error,
@@ -24,18 +50,24 @@ export default function PostsPage() {
 
   if (isPending) {
     return (
-      <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
-        <CircularProgress />
-      </Box>
+      <main className="main">
+        {registrationAlert}
+        <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}>
+          <CircularProgress />
+        </Box>
+      </main>
     );
   }
 
   if (isError && !data) {
     return (
-      <Alert severity="error">
-        Не удалось загрузить публикации
-        {error instanceof Error ? `: ${error.message}` : ""}
-      </Alert>
+      <main className="main">
+        {registrationAlert}
+        <Alert severity="error">
+          Не удалось загрузить публикации
+          {error instanceof Error ? `: ${error.message}` : ""}
+        </Alert>
+      </main>
     );
   }
 
@@ -43,6 +75,7 @@ export default function PostsPage() {
 
   return (
     <main className="main">
+      {registrationAlert}
       <PostList posts={posts} />
 
       {isFetchNextPageError && (
