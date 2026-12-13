@@ -5,13 +5,13 @@
   align-items: flex-start;
   min-height: 80px;
   padding: 0;
+  position: sticky;
+  top: 0;
+  z-index: 1200;
   box-sizing: border-box;
-  background-color: var(--bg);
 }
 
 .header-logo {
-  position: relative;
-  isolation: isolate;
   letter-spacing: 0.1em;
   display: flex;
   align-items: center;
@@ -19,23 +19,8 @@
   height: 54px;
   padding: 0 24px;
   border-radius: 0 0 24px 0;
-  background-color: color-mix(in srgb, var(--header-logo-bg) 82%, transparent);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
-  box-shadow: 0 12px 30px color-mix(in srgb, var(--header-logo-bg) 32%, transparent);
+  background-color: var(--header-logo-bg);
   text-decoration: none;
-}
-
-.header-logo::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  inset: 8px -10px -12px;
-  border-radius: inherit;
-  background: var(--header-logo-bg);
-  filter: blur(18px);
-  opacity: 0.3;
-  pointer-events: none;
 }
 
 .header-logo h1 {
@@ -70,7 +55,11 @@
   background: var(--transparent);
   text-decoration: none;
   white-space: nowrap;
-  transition: background-color 0.18s ease, padding 0.18s ease;
+  border: 1px solid transparent;
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    padding 0.25s ease;
 }
 
 .header .header-search {
@@ -85,7 +74,10 @@
   overflow: hidden;
   background-color: var(--transparent);
   cursor: text;
-  transition: flex-basis 0.25s ease, width 0.25s ease, background-color 0.18s ease;
+  transition:
+    flex-basis 0.25s ease,
+    width 0.25s ease,
+    background-color 0.18s ease;
 }
 
 .header-search svg {
@@ -131,6 +123,7 @@
 .header .header-button:not(.header-search):hover {
   padding-right: 20px;
   padding-left: 20px;
+  border-color: var(--header-tab-hover);
   background-color: var(--header-tab-hover);
 }
 
