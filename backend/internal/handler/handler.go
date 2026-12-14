@@ -118,7 +118,10 @@ var demoPublications = []gin.H{
 
 // notImplemented - заглушка для необъявленных обработчиков роутов
 func notImplemented(c *gin.Context) {
-	c.Status(http.StatusNotImplemented)
+	writeProblem(c, Problem{
+		Title:  "Метод ещё не реализован",
+		Status: http.StatusNotImplemented,
+	})
 }
 
 func RegisterRoutes(
@@ -131,9 +134,34 @@ func RegisterRoutes(
 		cfg: cfg,
 	}
 
+<<<<<<< HEAD
 	router.Static("/assets", "./dist/assets")
 	router.StaticFile("/", "./dist/index.html")
 	router.NoRoute(func(c *gin.Context) { c.File("./dist/index.html") })
+=======
+	// Включаем обработку неподдерживаемых HTTP-методов.
+	router.HandleMethodNotAllowed = true
+
+	// Обработка несуществующих маршрутов.
+	router.NoRoute(func(c *gin.Context) {
+		writeProblem(c, Problem{
+			Title:  "Маршрут не найден",
+			Status: http.StatusNotFound,
+		})
+	})
+
+	// Обработка неподдерживаемых HTTP-методов.
+	router.NoMethod(func(c *gin.Context) {
+		writeProblem(c, Problem{
+			Title:  "HTTP-метод не поддерживается",
+			Status: http.StatusMethodNotAllowed,
+		})
+	})
+
+	// Версии API. Можем добавить сколько угодно, затем нужную версию сделать активной через apiVersion := нужная версия (см. активная версия ниже).
+	// Для поддержки нескольких версий одновременно нужно настроить роуты для другой версии, а не просто поменять активную версию на другую.
+	apiV1 := router.Group("/api/v1") // v1 - версия API
+>>>>>>> cf4eeee5b24466289d0e4a811b88ed50e6cca78d
 
 	// Версии API. Для поддержки нескольких версий нужно зарегистрировать роуты каждой версии.
 	apiV1 := router.Group("/api/v1")
@@ -229,11 +257,11 @@ func (h *Handler) listPublications(c *gin.Context) {
 func (h *Handler) publicationByID(c *gin.Context) {
 	id := c.Param("postId")
 	// mock
+	// Возвращаем ошибку, если публикация не найдена.
 	if id != "1" {
-		c.Header("Content-Type", "application/problem+json")
-		c.JSON(http.StatusNotFound, gin.H{
-			"title":  "Публикация не найдена",
-			"status": http.StatusNotFound,
+		writeProblem(c, Problem{
+			Title:  "Публикация не найдена",
+			Status: http.StatusNotFound,
 		})
 		return
 	}
@@ -246,9 +274,12 @@ func (h *Handler) publicationByID(c *gin.Context) {
 func (h *Handler) createPublication(c *gin.Context) {
 	// mock
 	var request CreatePublicationRequest
+	// Проверяем тело запроса и обрабатываем ошибки.
 	if err := c.ShouldBindJSON(&request); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{
-			"error": "invalid JSON",
+		writeJSONBindError(c, err, map[string]string{
+			"Type":   "type",
+			"Status": "status",
+			"Title":  "title",
 		})
 		return
 	}
@@ -256,11 +287,18 @@ func (h *Handler) createPublication(c *gin.Context) {
 		request.Status = "active"
 	}
 
+	// Проверяем наличие названия у активной публикации.
 	if request.Status == "active" && request.Title == "" {
-		c.Header("Content-Type", "application/problem+json")
-		c.JSON(http.StatusUnprocessableEntity, gin.H{
-			"title":  "Для активной публикации обязательно название",
-			"status": http.StatusUnprocessableEntity,
+		writeProblem(c, Problem{
+			Title:  "Для активной публикации обязательно название",
+			Status: http.StatusUnprocessableEntity,
+			Code:   "validation_failed",
+			Errors: []FieldError{
+				{
+					Field:   "title",
+					Message: "Обязательное поле",
+				},
+			},
 		})
 		return
 	}
