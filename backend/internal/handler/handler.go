@@ -134,11 +134,6 @@ func RegisterRoutes(
 		cfg: cfg,
 	}
 
-<<<<<<< HEAD
-	router.Static("/assets", "./dist/assets")
-	router.StaticFile("/", "./dist/index.html")
-	router.NoRoute(func(c *gin.Context) { c.File("./dist/index.html") })
-=======
 	// Включаем обработку неподдерживаемых HTTP-методов.
 	router.HandleMethodNotAllowed = true
 
@@ -157,11 +152,6 @@ func RegisterRoutes(
 			Status: http.StatusMethodNotAllowed,
 		})
 	})
-
-	// Версии API. Можем добавить сколько угодно, затем нужную версию сделать активной через apiVersion := нужная версия (см. активная версия ниже).
-	// Для поддержки нескольких версий одновременно нужно настроить роуты для другой версии, а не просто поменять активную версию на другую.
-	apiV1 := router.Group("/api/v1") // v1 - версия API
->>>>>>> cf4eeee5b24466289d0e4a811b88ed50e6cca78d
 
 	// Версии API. Для поддержки нескольких версий нужно зарегистрировать роуты каждой версии.
 	apiV1 := router.Group("/api/v1")
