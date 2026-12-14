@@ -50,7 +50,7 @@ services:
       context: ./frontend
       dockerfile: Dockerfile.dev
     ports:
-      - "127.0.0.1:${FRONTEND_PORT:-5173}:5173"
+      - "${BIND_IP:-127.0.0.1}:${FRONTEND_PORT:-5173}:5173"
     environment:
       BACKEND_URL: http://backend:8080
     depends_on:
