@@ -1,6 +1,8 @@
 import axios from "axios";
 
 export const baseUrl = import.meta.env.VITE_BASE_URL || "/api/v1";
+export const useFrontendMocks =
+  import.meta.env.VITE_USE_FRONTEND_MOCKS !== "false";
 
 let accessToken: string | null = null;
 

@@ -23,6 +23,7 @@ export async function refreshAccessToken(): Promise<AuthResponse> {
   const { data } = await apiClient.post<AuthResponse>("/auth/refresh");
   setAccessToken(data.accessToken);
   return data;
+  // todo: роутинг на страницу логина при 401 и еще что-то
 }
 
 export async function logout(): Promise<void> {

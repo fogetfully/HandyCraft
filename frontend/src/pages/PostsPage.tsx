@@ -78,6 +78,12 @@ export default function PostsPage() {
       {registrationAlert}
       <PostList posts={posts} />
 
+      {data.pages.some((page) => page.source === "demo") && (
+        <Alert severity="info" sx={{ maxWidth: 600, mx: "auto", mt: 2 }}>
+          Сервер пока недоступен — показаны демонстрационные публикации.
+        </Alert>
+      )}
+
       {isFetchNextPageError && (
         <Alert
           severity="error"

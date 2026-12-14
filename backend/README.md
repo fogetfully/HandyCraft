@@ -1,9 +1,11 @@
 # Локальный запуск HandyCraft
 
-Нужен запущенный Docker Desktop с Linux-контейнерами. Из корня репозитория:
+Нужен запущенный Docker с Linux-контейнерами. Из корня репозитория скопируйте
+`.env.dev.example` в `.env.dev`, при необходимости измените `BACKEND_PORT`, затем
+запустите локальный профиль:
 
 ```powershell
-docker compose --env-file .env.dev up --build
+docker compose --profile dev --env-file .env.dev up --build
 ```
 
 Команда запускает PostgreSQL 17, применяет SQL-миграции, запускает Go backend
@@ -16,7 +18,7 @@ Backend проверяет соединение с PostgreSQL перед зап�
 `schema_migrations`; сообщение `no change` нормально.
 
 - Frontend: http://localhost:5173
-- API: http://localhost:8080/api/v1/posts
+- API: http://localhost:8080/api/v1/posts (или порт из `BACKEND_PORT`)
 - PostgreSQL для IDE: `localhost:5432`, база `handycraft`, пользователь
   `handycraft`, пароль `handycraft_dev`.
 
@@ -24,42 +26,73 @@ Backend проверяет соединение с PostgreSQL перед зап�
 Порты опубликованы только на `127.0.0.1`. Внутри Compose backend подключается
 к `db:5432`, а frontend пересылает `/api` на `backend:8080`.
 Подключение БД не заменяет существующие заглушки API рабочими обработчиками.
+Локальный frontend запускается с `VITE_USE_FRONTEND_MOCKS=true`: лента, страницы
+публикаций и комментарии берутся из моков в `frontend/src/mocks`, поэтому их вид
+не зависит от ответов Go backend. Остальные API-запросы, включая запись, по-прежнему
+идут в backend. Сам endpoint `GET /api/v1/posts` при прямом обращении возвращает
+демо-публикации, заданные отдельно в коде backend.
 
-Если порт занят, перед запуском задайте другое значение в PowerShell:
+Если порт занят, задайте другое значение в `.env.dev`:
 
-```powershell
-$env:BACKEND_PORT = '8081' # если порт 8080 на компьютере уже занят
-docker compose --env-file .env.dev up --build
+```text
+BACKEND_PORT=8081
 ```
 
-В dev backend слушает `8080` внутри контейнера; `BACKEND_PORT` задаёт только
-порт на хосте. Для production используйте `backend/Dockerfile.prod`: приложение
-слушает `8000`. Например, из корня проекта:
+## Запуск на сервере
 
-```powershell
-docker build -f backend/Dockerfile.prod -t handycraft-backend backend
-docker run --rm -e HTTP_ADDR=:8000 -e DATABASE_URL='<database-url>' -p 8000:8000 handycraft-backend
+Серверный профиль запускает PostgreSQL 17, миграции, backend и frontend в Docker
+на одном сервере. Скопируйте `.env.server.example` в `.env.server` и задайте
+сильный случайный пароль из букв и цифр. Файл `.env.server` не добавляйте в Git.
+База доступна только внутри сети Compose и сохраняет данные в томе
+`postgres_server_data`.
+
+Из корня репозитория запустите:
+
+```sh
+docker compose --profile server --env-file .env.server up --build -d
 ```
+
+Frontend будет доступен по `http://<публичный-IP-сервера>/`. Разрешите входящий
+TCP-порт `80` в firewall. PostgreSQL и backend не публикуют порты наружу:
+frontend обращается к backend, а backend и миграции — к PostgreSQL по внутренней
+сети Compose. Проверить состояние и журналы можно командами:
+
+```sh
+docker compose --profile server --env-file .env.server ps
+docker compose --profile server --env-file .env.server logs -f backend-server
+docker compose --profile server --env-file .env.server logs migrate-server db-server
+```
+
+Остановить контейнеры, сохранив данные базы:
+
+```sh
+docker compose --profile server --env-file .env.server down
+```
+
+Не добавляйте `--volumes` к этой команде, если хотите сохранить данные
+PostgreSQL.
 
 ## Остановка и сохранение данных
 
-Для фонового запуска используйте `docker compose up --build -d`.
+Для фонового локального запуска используйте
+`docker compose --profile dev --env-file .env.dev up --build -d`.
 Остановить и удалить контейнеры, сохранив базу:
 
 ```powershell
-docker compose down
+docker compose --profile dev --env-file .env.dev down
 ```
 
 Данные находятся в именованном Docker-томе `postgres_data` этого Compose-проекта
 и сохраняются после `down` и повторного `up`. Только если нужно намеренно
-стереть всю локальную базу, используйте `docker compose down --volumes`.
+стереть всю локальную базу, используйте
+`docker compose --profile dev --env-file .env.dev down --volumes`.
 
 ## Диагностика и проверка
 
 ```powershell
-docker compose ps -a
-docker compose logs migrate backend
-docker compose run --rm migrate version
+docker compose --profile dev --env-file .env.dev ps -a
+docker compose --profile dev --env-file .env.dev logs migrate backend
+docker compose --profile dev --env-file .env.dev run --rm migrate version
 ```
 
 Контейнер `migrate` со статусом `Exited (0)` — ожидаемый результат:
@@ -83,8 +116,8 @@ docker compose run --rm migrate version
 Сначала из корня проекта подготовьте базу и миграции:
 
 ```powershell
-docker compose up -d db
-docker compose run --rm migrate up
+docker compose --profile dev --env-file .env.dev up -d db
+docker compose --profile dev --env-file .env.dev run --rm migrate up
 ```
 
 Затем из каталога `backend` (контейнер backend на порту 8080 должен быть остановлен):

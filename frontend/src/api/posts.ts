@@ -1,4 +1,6 @@
-import { apiClient } from "./apiClient";
+import axios from "axios";
+import { apiClient, useFrontendMocks } from "./apiClient";
+import { posts as demoPosts } from "../mocks/posts.js";
 import type {
   CursorParams,
   LikeState,
@@ -10,7 +12,9 @@ import type {
   PostUpdate,
 } from "./types";
 
-export type FeedPage = Page<Post>;
+export type FeedPage = Page<Post> & {
+  source?: "demo";
+};
 
 export type PostListParams = CursorParams & {
   type?: PostType;
@@ -26,13 +30,75 @@ export async function getPosts(
   params?: PostListParams,
   signal?: AbortSignal,
 ): Promise<FeedPage> {
-  const { data } = await apiClient.get<FeedPage>("/posts", { params, signal });
-  return data;
+  if (useFrontendMocks) {
+    return {
+      items: demoPosts,
+      nextCursor: null,
+      source: "demo",
+    };
+  }
+
+  try {
+    const { data } = await apiClient.get<FeedPage>("/posts", { params, signal });
+    return data;
+  } catch (error) {
+    if (signal?.aborted) {
+      throw error;
+    }
+
+    if (
+      !axios.isAxiosError(error) ||
+      (error.response && error.response.status < 500)
+    ) {
+      throw error;
+    }
+
+    console.warn("Не удалось загрузить ленту с сервера, показываем демо-публикации.");
+    return {
+      items: demoPosts,
+      nextCursor: null,
+      source: "demo",
+    };
+  }
 }
 
-export async function getPost(postId: number): Promise<Post> {
-  const { data } = await apiClient.get<Post>(`/posts/${postId}`);
-  return data;
+export async function getPost(
+  postId: number,
+  signal?: AbortSignal,
+): Promise<Post> {
+  if (useFrontendMocks) {
+    const demoPost = demoPosts.find((post) => post.id === postId);
+    if (!demoPost) {
+      throw new Error(`Демо-публикация ${postId} не найдена.`);
+    }
+    return demoPost;
+  }
+
+  try {
+    const { data } = await apiClient.get<Post>(`/posts/${postId}`, { signal });
+    return data;
+  } catch (error) {
+    if (signal?.aborted) {
+      throw error;
+    }
+
+    if (!axios.isAxiosError(error)) {
+      throw error;
+    }
+
+    const demoPost = demoPosts.find((post) => post.id === postId);
+    const isUnavailable = !error.response || error.response.status >= 500;
+    if (!isUnavailable && error.response?.status !== 404) {
+      throw error;
+    }
+
+    if (!demoPost) {
+      throw error;
+    }
+
+    console.warn("Не удалось загрузить публикацию с сервера, показываем демо-публикацию.");
+    return demoPost;
+  }
 }
 
 export async function getUserPosts(
