@@ -21,3 +21,4 @@ lerna-bedug.log*
 
 # --- IDE ---
 .idea/
+deploy.sh

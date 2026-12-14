@@ -1,0 +1,1336 @@
+openapi: 3.1.0
+info:
+  title: HandyCraft API
+  version: 1.0.0
+  description: |
+    API платформы для мастеров ручной работы и заказчиков.
+
+    ## Общие соглашения
+    - Базовый путь `/api/v1`, формат обмена JSON (`application/json`), кодировка UTF-8.
+    - Имена полей в JSON: `camelCase`. Даты и время: ISO 8601 в UTC (`2026-11-13T12:00:00Z`).
+    - Идентификаторы: целые числа.
+    - Аутентификация: `Authorization: Bearer <accessToken>`. Эндпоинты с пометкой «опциональная авторизация»
+      доступны гостям; с токеном в ответ добавляются персональные поля (`likedByMe`, `bookmarkedByMe`).
+    - Ошибки: `application/problem+json` (RFC 9457), см. схему `Problem`.
+    - Пагинация списков курсорная: параметры `cursor`, `limit`; ответ `{ items, nextCursor }`.
+      `nextCursor = null` означает, что данных больше нет. Курсор непрозрачный, клиент его не разбирает.
+    - Мягко удалённые записи (`deleted`) наружу не отдаются. Служебные `created`/`updated` отдаются как `createdAt`/`updatedAt`.
+    - Роли пользователя: `user`, `admin`. Админ может всё, что автор, над любым чужим контентом, плюс управление пользователями.
+    - Роли в диалоге вычисляются по публикации: для заказа автор публикации это `customer`, откликнувшийся это `master`;
+      для товара автор это `seller`, покупатель это `buyer`.
+
+    ## Реальное время
+    Сообщения отправляются обычным REST-запросом, а доставка событий собеседнику идёт через SSE (`GET /events`).
+servers:
+  - url: https://api.handycraft.example/api/v1
+    description: Production
+  - url: http://localhost:8080/api/v1
+    description: Local
+
+tags:
+  - name: Auth
+  - name: Users
+  - name: Images
+  - name: Posts
+  - name: Comments
+  - name: Dialogs
+  - name: Reviews
+  - name: Realtime
+
+security:
+  - bearerAuth: []
+
+paths:
+  # ───────────── AUTH ─────────────
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Регистрация
+      description: Создаёт учётную запись и отправляет письмо со ссылкой подтверждения email. Вход невозможен до подтверждения.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RegisterRequest' }
+      responses:
+        '201':
+          description: Учётная запись создана, письмо отправлено.
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /auth/verify-email:
+    post:
+      tags: [Auth]
+      summary: Подтверждение email по токену из письма
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string }
+      responses:
+        '204': { description: Email подтверждён. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+  /auth/resend-verification:
+    post:
+      tags: [Auth]
+      summary: Повторная отправка письма подтверждения
+      description: Всегда отвечает 204, чтобы не раскрывать, есть ли такой email в системе.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+      responses:
+        '204': { description: Принято. }
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Вход
+      description: |
+        Возвращает короткоживущий access-токен в теле ответа. Refresh-токен устанавливается
+        в httpOnly-cookie `refreshToken` (Secure, SameSite=Strict, Path=/api/v1/auth).
+        Если email не подтверждён, ответ 403 с `code = email_not_verified`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200':
+          description: Успешный вход.
+          headers:
+            Set-Cookie:
+              description: refreshToken (httpOnly)
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Обновление access-токена
+      description: Использует cookie `refreshToken`, выдаёт новый access-токен и ротирует refresh-токен (старый становится недействительным).
+      security: []
+      responses:
+        '200':
+          description: Новая пара токенов.
+          headers:
+            Set-Cookie:
+              description: Новый refreshToken (httpOnly)
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: Выход
+      description: Отзывает refresh-токен и очищает cookie.
+      security: []
+      responses:
+        '204': { description: Выход выполнен. }
+
+  /auth/password-reset:
+    post:
+      tags: [Auth]
+      summary: Запрос на восстановление пароля
+      description: Отправляет письмо со ссылкой на сброс. Всегда отвечает 204.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email }
+      responses:
+        '204': { description: Принято. }
+
+  /auth/password-reset/confirm:
+    post:
+      tags: [Auth]
+      summary: Установка нового пароля по токену из письма
+      description: После успеха все refresh-токены пользователя отзываются.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, newPassword]
+              properties:
+                token: { type: string }
+                newPassword: { type: string, minLength: 8, maxLength: 128, format: password }
+      responses:
+        '204': { description: Пароль изменён. }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  # ───────────── IMAGES ─────────────
+  /images:
+    post:
+      tags: [Images]
+      summary: Загрузка изображения
+      description: |
+        Единственный способ загрузить файл. Возвращённый `id` затем указывается в `avatarId`,
+        `imageIds` публикации или сообщения. Допустимые форматы: JPEG, PNG, WebP; не более 10 МБ.
+        Изображения, не прикреплённые ни к чему в течение суток, удаляются сервером.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '201':
+          description: Изображение загружено.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Image' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '413': { description: Файл слишком большой., content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        '415': { description: Неподдерживаемый формат., content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+
+  # ───────────── USERS ─────────────
+  /users/me:
+    get:
+      tags: [Users]
+      summary: Мой профиль
+      responses:
+        '200':
+          description: Профиль с приватными полями.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    patch:
+      tags: [Users]
+      summary: Редактирование своего профиля
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UserUpdate' }
+      responses:
+        '200':
+          description: Обновлённый профиль.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [Users]
+      summary: Удаление своего профиля
+      description: Каскадно удаляет публикации, диалоги и отзывы пользователя.
+      responses:
+        '204': { description: Профиль удалён. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /users/me/bookmarks:
+    get:
+      tags: [Users]
+      summary: Мои закладки
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Публикации в закладках, новые закладки первыми.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PostPage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /users/{userId}:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    get:
+      tags: [Users]
+      summary: Публичный профиль пользователя
+      security: [{}, { bearerAuth: [] }]
+      responses:
+        '200':
+          description: Профиль.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Users]
+      summary: Редактирование полей пользователя (админ)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UserUpdate' }
+      responses:
+        '200':
+          description: Обновлённый профиль.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [Users]
+      summary: Удаление пользователя (админ)
+      description: Каскадно удаляет его публикации, диалоги и отзывы.
+      responses:
+        '204': { description: Пользователь удалён. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /users/{userId}/posts:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    get:
+      tags: [Users]
+      summary: Публикации пользователя
+      description: Чужие профили показывают публикации `active` и `archived`. Свои профили, и админу, ещё `draft`.
+      security: [{}, { bearerAuth: [] }]
+      parameters:
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/PostStatus' }
+        - name: type
+          in: query
+          schema: { $ref: '#/components/schemas/PostType' }
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Страница публикаций.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PostPage' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /users/{userId}/reviews:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    get:
+      tags: [Users, Reviews]
+      summary: Отзывы о пользователе
+      description: Страница отзывов субъекта. В каждом отзыве есть название заказа или товара, текст и автор.
+      security: [{}, { bearerAuth: [] }]
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Страница отзывов.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReviewPage' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ───────────── POSTS ─────────────
+  /posts:
+    get:
+      tags: [Posts]
+      summary: Лента публикаций
+      description: |
+        Возвращает только публикации со статусом `active`, от новых к старым. Без фильтров отдаются все типы.
+        Фильтр `city` сравнивается с городом автора публикации. Поиск по тексту появится в следующей версии.
+      security: [{}, { bearerAuth: [] }]
+      parameters:
+        - name: type
+          in: query
+          schema: { $ref: '#/components/schemas/PostType' }
+        - name: city
+          in: query
+          schema: { type: string, maxLength: 50 }
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Страница публикаций.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PostPage' }
+    post:
+      tags: [Posts]
+      summary: Создание публикации
+      description: |
+        Тип определяется полем `type` и после создания не меняется.
+        `status` по умолчанию `active`. Для `draft` обязателен только `type`, остальные поля можно не заполнять.
+        Для `active` обязательны `title` и, для товара, `quantity`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PostCreate' }
+      responses:
+        '201':
+          description: Публикация создана.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Post' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /posts/{postId}:
+    parameters:
+      - $ref: '#/components/parameters/PostId'
+    get:
+      tags: [Posts]
+      summary: Публикация по id
+      description: Черновик виден только автору и админу, остальным отвечает 404.
+      security: [{}, { bearerAuth: [] }]
+      responses:
+        '200':
+          description: Публикация.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Post' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Posts]
+      summary: Редактирование публикации (автор или админ)
+      description: |
+        Частичное обновление. Тип менять нельзя.
+
+        Правила смены статуса:
+        - `draft → active` разрешён при заполненных обязательных полях (у товара нужен `quantity`).
+        - `active → archived`: у товара `quantity` автоматически становится 0.
+        - `archived → active`: у товара в запросе обязателен `quantity` (остаток указывается заново).
+        - `active → draft` не допускается.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PostUpdate' }
+      responses:
+        '200':
+          description: Обновлённая публикация.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Post' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [Posts]
+      summary: Удаление публикации (автор или админ)
+      description: Каскадно удаляет комментарии, закладки, лайки и диалоги, связанные с публикацией.
+      responses:
+        '204': { description: Публикация удалена. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /posts/{postId}/like:
+    parameters:
+      - $ref: '#/components/parameters/PostId'
+    put:
+      tags: [Posts]
+      summary: Поставить лайк
+      description: Идемпотентно, повторный вызов ничего не меняет.
+      responses:
+        '200':
+          description: Актуальное состояние счётчика.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LikeState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Posts]
+      summary: Убрать лайк
+      description: Идемпотентно.
+      responses:
+        '200':
+          description: Актуальное состояние счётчика.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LikeState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /posts/{postId}/bookmark:
+    parameters:
+      - $ref: '#/components/parameters/PostId'
+    put:
+      tags: [Posts]
+      summary: Добавить в закладки
+      description: Идемпотентно. В закладки можно добавить публикацию любого типа.
+      responses:
+        '204': { description: В закладках. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Posts]
+      summary: Убрать из закладок
+      responses:
+        '204': { description: Не в закладках. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /posts/{postId}/comments:
+    parameters:
+      - $ref: '#/components/parameters/PostId'
+    get:
+      tags: [Comments]
+      summary: Комментарии публикации
+      description: |
+        Без `parentId` возвращает комментарии верхнего уровня. С `parentId` возвращает прямые ответы на этот комментарий.
+        Так строится дерево с любой глубиной: клиент подгружает ответы по `repliesCount`.
+        Верхний уровень отдаётся от новых к старым, ответы от старых к новым.
+        Удалённый комментарий с ответами приходит заглушкой (`isDeleted = true`, `content = null`).
+      security: [{}, { bearerAuth: [] }]
+      parameters:
+        - name: parentId
+          in: query
+          schema: { type: integer, format: int64 }
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Страница комментариев.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CommentPage' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Comments]
+      summary: Оставить комментарий или ответ
+      description: Комментировать можно только публикации со статусом `active` и `archived`. Картинки в комментариях не поддерживаются.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CommentCreate' }
+      responses:
+        '201':
+          description: Комментарий создан.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Comment' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /posts/{postId}/dialogs:
+    parameters:
+      - $ref: '#/components/parameters/PostId'
+    post:
+      tags: [Dialogs]
+      summary: Откликнуться на заказ или купить товар
+      description: |
+        Атомарно создаёт диалог и первое сообщение (сопроводительное). Для заказа это отклик мастера,
+        для товара это покупка; для идеи вызов недопустим.
+        Условия: публикация `active`, автор не вы, для товара `quantity > 0`.
+        Один пользователь может создать только один диалог по одной публикации (повтор даёт 409).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MessageCreate' }
+      responses:
+        '201':
+          description: Диалог создан.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Dialog' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  # ───────────── COMMENTS ─────────────
+  /comments/{commentId}:
+    parameters:
+      - name: commentId
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    patch:
+      tags: [Comments]
+      summary: Редактирование комментария (автор или админ)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                content: { type: string, minLength: 1, maxLength: 2000 }
+      responses:
+        '200':
+          description: Обновлённый комментарий.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Comment' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [Comments]
+      summary: Удаление комментария (автор или админ)
+      description: Если у комментария есть ответы, он остаётся заглушкой «комментарий удалён», иначе удаляется полностью.
+      responses:
+        '204': { description: Комментарий удалён. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ───────────── DIALOGS ─────────────
+  /dialogs:
+    get:
+      tags: [Dialogs]
+      summary: Мои диалоги
+      description: Сортировка по времени последней активности, от новых к старым.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Страница диалогов.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DialogPage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /dialogs/{dialogId}:
+    parameters:
+      - $ref: '#/components/parameters/DialogId'
+    get:
+      tags: [Dialogs]
+      summary: Диалог по id
+      responses:
+        '200':
+          description: Диалог.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Dialog' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Dialogs]
+      summary: Удалить диалог
+      description: Может любой из участников. Диалог удаляется у обоих вместе с сообщениями.
+      responses:
+        '204': { description: Диалог удалён. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /dialogs/{dialogId}/messages:
+    parameters:
+      - $ref: '#/components/parameters/DialogId'
+    get:
+      tags: [Dialogs]
+      summary: История сообщений
+      description: От новых к старым. Для подгрузки старых сообщений передаётся `nextCursor` предыдущей страницы.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Страница сообщений.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessagePage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      tags: [Dialogs]
+      summary: Отправить сообщение
+      description: Нужно хотя бы одно из `content` или `imageIds`. Собеседнику доставляется событие `message.created` по SSE.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MessageCreate' }
+      responses:
+        '201':
+          description: Сообщение отправлено.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Message' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /dialogs/{dialogId}/read:
+    parameters:
+      - $ref: '#/components/parameters/DialogId'
+    post:
+      tags: [Dialogs]
+      summary: Отметить сообщения прочитанными
+      description: Помечает прочитанными все сообщения собеседника с id не больше `upToMessageId` и пересчитывает `unreadCount`. Собеседнику уходит событие `messages.read`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [upToMessageId]
+              properties:
+                upToMessageId: { type: integer, format: int64 }
+      responses:
+        '200':
+          description: Новое значение счётчика.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [unreadCount]
+                properties:
+                  unreadCount: { type: integer, minimum: 0 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /dialogs/{dialogId}/completion:
+    parameters:
+      - $ref: '#/components/parameters/DialogId'
+    post:
+      tags: [Dialogs]
+      summary: Подтвердить завершение заказа или сделки
+      description: |
+        Подтверждение от своего имени, идемпотентно. Когда подтвердили оба участника, `completion.completed` становится `true`
+        и открывается возможность оставить отзывы. Для товара в этот момент остаток уменьшается на 1;
+        если остаток 0, ответ 409.
+      responses:
+        '200':
+          description: Актуальное состояние диалога.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Dialog' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /dialogs/{dialogId}/reviews:
+    parameters:
+      - $ref: '#/components/parameters/DialogId'
+    post:
+      tags: [Reviews]
+      summary: Оставить отзыв собеседнику
+      description: |
+        Доступно участнику диалога после того, как диалог завершён обоими. Объект отзыва это собеседник.
+        Один отзыв от каждого участника на один диалог (повтор даёт 409).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                content: { type: string, minLength: 1, maxLength: 2000 }
+      responses:
+        '201':
+          description: Отзыв создан.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Review' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  # ───────────── REVIEWS ─────────────
+  /reviews/{reviewId}:
+    parameters:
+      - name: reviewId
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    patch:
+      tags: [Reviews]
+      summary: Редактирование отзыва (автор или админ)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                content: { type: string, minLength: 1, maxLength: 2000 }
+      responses:
+        '200':
+          description: Обновлённый отзыв.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Review' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [Reviews]
+      summary: Удаление отзыва (автор или админ)
+      responses:
+        '204': { description: Отзыв удалён. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ───────────── REALTIME ─────────────
+  /events:
+    get:
+      tags: [Realtime]
+      summary: Поток событий реального времени (SSE)
+      description: |
+        Долгоживущее соединение `text/event-stream`. Одно соединение на вкладку, события только для текущего пользователя.
+        Формат кадра: `id: <eventId>`, `event: <тип>`, `data: <JSON>`.
+        Раз в 25 секунд сервер шлёт комментарий `: ping` для поддержания соединения.
+        При обрыве клиент переподключается с заголовком `Last-Event-ID`, сервер досылает пропущенные события (если хранит их);
+        иначе клиент перезагружает список диалогов и сообщения.
+        Браузерный `EventSource` не умеет передавать заголовок `Authorization`, поэтому на фронте нужен клиент на `fetch`
+        (например, `@microsoft/fetch-event-source`).
+
+        Типы событий и их `data`:
+        - `message.created` → `MessageCreatedEvent`
+        - `messages.read` → `MessagesReadEvent`
+        - `dialog.created` → `DialogCreatedEvent`
+        - `dialog.updated` (подтверждение завершения, смена остатка) → `DialogUpdatedEvent`
+        - `dialog.deleted` → `DialogDeletedEvent`
+      parameters:
+        - name: Last-Event-ID
+          in: header
+          required: false
+          schema: { type: string }
+      responses:
+        '200':
+          description: Поток событий.
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                description: Кадры SSE; формат `data` см. схемы `*Event` в components.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    Cursor:
+      name: cursor
+      in: query
+      description: Непрозрачный курсор из `nextCursor` предыдущей страницы.
+      schema: { type: string }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+    UserId:
+      name: userId
+      in: path
+      required: true
+      schema: { type: integer, format: int64 }
+    PostId:
+      name: postId
+      in: path
+      required: true
+      schema: { type: integer, format: int64 }
+    DialogId:
+      name: dialogId
+      in: path
+      required: true
+      schema: { type: integer, format: int64 }
+
+  responses:
+    BadRequest:
+      description: Некорректный запрос или недействительный токен.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Unauthorized:
+      description: Нет или недействителен access-токен.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Forbidden:
+      description: Недостаточно прав.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    NotFound:
+      description: Объект не найден или недоступен пользователю.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Conflict:
+      description: Конфликт состояния (дубликат, нет остатка и т. п.).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    ValidationError:
+      description: Ошибки валидации полей.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+
+  schemas:
+    # ── общие ──
+    Problem:
+      type: object
+      required: [title, status]
+      properties:
+        type: { type: string, description: URI типа ошибки., examples: ['about:blank'] }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        code:
+          type: string
+          description: Машиночитаемый код для клиента.
+          examples: [email_not_verified, already_exists, out_of_stock, validation_failed]
+        errors:
+          type: array
+          description: Ошибки по полям (для 422).
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field: { type: string }
+              message: { type: string }
+
+    Image:
+      type: object
+      required: [id, url]
+      properties:
+        id: { type: integer, format: int64 }
+        url: { type: string, format: uri }
+        width: { type: integer }
+        height: { type: integer }
+
+    # ── пользователи ──
+    Sex:
+      type: string
+      enum: [male, female]
+    Role:
+      type: string
+      enum: [user, admin]
+
+    UserBrief:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: integer, format: int64 }
+        name: { type: string }
+        avatar: { oneOf: [{ $ref: '#/components/schemas/Image' }, { type: 'null' }] }
+
+    User:
+      allOf:
+        - $ref: '#/components/schemas/UserBrief'
+        - type: object
+          required: [role, createdAt]
+          properties:
+            about: { type: [string, 'null'], maxLength: 500 }
+            city: { type: [string, 'null'], maxLength: 50 }
+            sex: { oneOf: [{ $ref: '#/components/schemas/Sex' }, { type: 'null' }] }
+            role: { $ref: '#/components/schemas/Role' }
+            createdAt: { type: string, format: date-time }
+
+    Me:
+      allOf:
+        - $ref: '#/components/schemas/User'
+        - type: object
+          required: [email]
+          properties:
+            email: { type: string, format: email }
+
+    UserUpdate:
+      type: object
+      description: Частичное обновление. `email` и пароль здесь не меняются.
+      properties:
+        name: { type: string, minLength: 1, maxLength: 45 }
+        about: { type: [string, 'null'], maxLength: 500 }
+        city: { type: [string, 'null'], maxLength: 50 }
+        sex: { oneOf: [{ $ref: '#/components/schemas/Sex' }, { type: 'null' }] }
+        avatarId:
+          type: [integer, 'null']
+          format: int64
+          description: id изображения из `POST /images`; null убирает аватар.
+
+    RegisterRequest:
+      type: object
+      required: [email, password, name]
+      properties:
+        email: { type: string, format: email, maxLength: 255 }
+        password: { type: string, minLength: 8, maxLength: 128, format: password }
+        name: { type: string, minLength: 1, maxLength: 45 }
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, format: password }
+
+    AuthResponse:
+      type: object
+      required: [accessToken, expiresIn, user]
+      properties:
+        accessToken: { type: string }
+        expiresIn: { type: integer, description: Срок жизни access-токена в секундах., examples: [900] }
+        user: { $ref: '#/components/schemas/Me' }
+
+    # ── публикации ──
+    PostType:
+      type: string
+      enum: [idea, order, product]
+    PostStatus:
+      type: string
+      enum: [draft, active, archived]
+
+    PostBase:
+      type: object
+      required: [id, type, author, title, status, images, likesCount, commentsCount, createdAt]
+      properties:
+        id: { type: integer, format: int64 }
+        type: { $ref: '#/components/schemas/PostType' }
+        author: { $ref: '#/components/schemas/UserBrief' }
+        title: { type: string, maxLength: 100 }
+        description: { type: [string, 'null'], maxLength: 5000 }
+        images:
+          type: array
+          items: { $ref: '#/components/schemas/Image' }
+        status: { $ref: '#/components/schemas/PostStatus' }
+        likesCount: { type: integer, minimum: 0 }
+        commentsCount: { type: integer, minimum: 0 }
+        likedByMe: { type: boolean, description: Только при наличии токена. }
+        bookmarkedByMe: { type: boolean, description: Только при наличии токена. }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: [string, 'null'], format: date-time }
+
+    IdeaPost:
+      allOf:
+        - $ref: '#/components/schemas/PostBase'
+        - type: object
+          properties:
+            type: { const: idea }
+
+    OrderPost:
+      allOf:
+        - $ref: '#/components/schemas/PostBase'
+        - type: object
+          properties:
+            type: { const: order }
+            desiredDeadline:
+              type: [string, 'null']
+              format: date
+              description: Желаемый срок выполнения.
+            desiredPayment:
+              type: [number, 'null']
+              minimum: 0
+              description: Желаемая оплата (одна валюта на всю платформу).
+
+    ProductPost:
+      allOf:
+        - $ref: '#/components/schemas/PostBase'
+        - type: object
+          required: [quantity, inStock]
+          properties:
+            type: { const: product }
+            price: { type: [number, 'null'], minimum: 0 }
+            quantity: { type: integer, minimum: 0, description: Остаток. }
+            inStock: { type: boolean, description: "`quantity > 0`." }
+
+    Post:
+      oneOf:
+        - $ref: '#/components/schemas/IdeaPost'
+        - $ref: '#/components/schemas/OrderPost'
+        - $ref: '#/components/schemas/ProductPost'
+      discriminator:
+        propertyName: type
+        mapping:
+          idea: '#/components/schemas/IdeaPost'
+          order: '#/components/schemas/OrderPost'
+          product: '#/components/schemas/ProductPost'
+
+    PostCreateBase:
+      type: object
+      required: [type]
+      properties:
+        type: { $ref: '#/components/schemas/PostType' }
+        status:
+          type: string
+          enum: [draft, active]
+          default: active
+        title: { type: string, minLength: 1, maxLength: 100 }
+        description: { type: string, maxLength: 5000 }
+        imageIds:
+          type: array
+          maxItems: 10
+          items: { type: integer, format: int64 }
+          description: id из `POST /images`; порядок массива это порядок показа.
+
+    IdeaCreate:
+      allOf:
+        - $ref: '#/components/schemas/PostCreateBase'
+        - type: object
+          properties:
+            type: { const: idea }
+
+    OrderCreate:
+      allOf:
+        - $ref: '#/components/schemas/PostCreateBase'
+        - type: object
+          properties:
+            type: { const: order }
+            desiredDeadline: { type: string, format: date }
+            desiredPayment: { type: number, minimum: 0 }
+
+    ProductCreate:
+      allOf:
+        - $ref: '#/components/schemas/PostCreateBase'
+        - type: object
+          properties:
+            type: { const: product }
+            price: { type: number, minimum: 0 }
+            quantity: { type: integer, minimum: 0 }
+
+    PostCreate:
+      oneOf:
+        - $ref: '#/components/schemas/IdeaCreate'
+        - $ref: '#/components/schemas/OrderCreate'
+        - $ref: '#/components/schemas/ProductCreate'
+      discriminator:
+        propertyName: type
+        mapping:
+          idea: '#/components/schemas/IdeaCreate'
+          order: '#/components/schemas/OrderCreate'
+          product: '#/components/schemas/ProductCreate'
+
+    PostUpdate:
+      type: object
+      description: Частичное обновление; поля, неприменимые к типу публикации, дают 422.
+      properties:
+        status: { $ref: '#/components/schemas/PostStatus' }
+        title: { type: string, minLength: 1, maxLength: 100 }
+        description: { type: [string, 'null'], maxLength: 5000 }
+        imageIds:
+          type: array
+          maxItems: 10
+          items: { type: integer, format: int64 }
+          description: Полный новый список изображений (заменяет прежний).
+        desiredDeadline: { type: [string, 'null'], format: date }
+        desiredPayment: { type: [number, 'null'], minimum: 0 }
+        price: { type: [number, 'null'], minimum: 0 }
+        quantity: { type: integer, minimum: 0 }
+
+    LikeState:
+      type: object
+      required: [likedByMe, likesCount]
+      properties:
+        likedByMe: { type: boolean }
+        likesCount: { type: integer, minimum: 0 }
+
+    # ── комментарии ──
+    CommentCreate:
+      type: object
+      required: [content]
+      properties:
+        content: { type: string, minLength: 1, maxLength: 2000 }
+        parentId:
+          type: [integer, 'null']
+          format: int64
+          description: id комментария, на который отвечаем; null для комментария верхнего уровня. Родитель должен принадлежать той же публикации.
+
+    Comment:
+      type: object
+      required: [id, postId, parentId, isDeleted, repliesCount, createdAt]
+      properties:
+        id: { type: integer, format: int64 }
+        postId: { type: integer, format: int64 }
+        parentId: { type: [integer, 'null'], format: int64 }
+        author:
+          oneOf: [{ $ref: '#/components/schemas/UserBrief' }, { type: 'null' }]
+          description: null у комментария-заглушки.
+        content:
+          type: [string, 'null']
+          description: null, если `isDeleted = true`.
+        isDeleted: { type: boolean }
+        repliesCount: { type: integer, minimum: 0 }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: [string, 'null'], format: date-time }
+
+    # ── диалоги ──
+    DialogRole:
+      type: string
+      enum: [master, customer, buyer, seller]
+
+    DialogPostRef:
+      type: object
+      required: [id, type, title]
+      properties:
+        id: { type: integer, format: int64 }
+        type: { type: string, enum: [order, product] }
+        title: { type: string }
+
+    Completion:
+      type: object
+      required: [confirmedByMe, confirmedByPeer, completed]
+      properties:
+        confirmedByMe: { type: boolean }
+        confirmedByPeer: { type: boolean }
+        completed: { type: boolean, description: Подтвердили оба участника. }
+
+    MessageCreate:
+      type: object
+      description: Нужно хотя бы одно из полей.
+      properties:
+        content: { type: string, minLength: 1, maxLength: 4000 }
+        imageIds:
+          type: array
+          maxItems: 10
+          items: { type: integer, format: int64 }
+      anyOf:
+        - required: [content]
+        - required: [imageIds]
+
+    Message:
+      type: object
+      required: [id, dialogId, sender, images, isRead, createdAt]
+      properties:
+        id: { type: integer, format: int64 }
+        dialogId: { type: integer, format: int64 }
+        sender: { $ref: '#/components/schemas/UserBrief' }
+        content: { type: [string, 'null'] }
+        images:
+          type: array
+          items: { $ref: '#/components/schemas/Image' }
+        isRead: { type: boolean, description: Прочитано ли сообщение получателем. }
+        createdAt: { type: string, format: date-time }
+
+    Dialog:
+      type: object
+      required: [id, post, peer, myRole, unreadCount, completion, createdAt, lastActivityAt]
+      properties:
+        id: { type: integer, format: int64 }
+        post: { $ref: '#/components/schemas/DialogPostRef' }
+        peer: { $ref: '#/components/schemas/UserBrief' }
+        myRole: { $ref: '#/components/schemas/DialogRole' }
+        lastMessage: { oneOf: [{ $ref: '#/components/schemas/Message' }, { type: 'null' }] }
+        unreadCount: { type: integer, minimum: 0 }
+        completion: { $ref: '#/components/schemas/Completion' }
+        createdAt: { type: string, format: date-time }
+        lastActivityAt: { type: string, format: date-time }
+
+    # ── отзывы ──
+    Review:
+      type: object
+      required: [id, author, subjectId, postTitle, content, createdAt]
+      properties:
+        id: { type: integer, format: int64 }
+        author: { $ref: '#/components/schemas/UserBrief' }
+        subjectId: { type: integer, format: int64, description: Пользователь, о котором отзыв. }
+        postId: { type: [integer, 'null'], format: int64 }
+        postTitle: { type: string, description: Название заказа или товара. }
+        content: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: [string, 'null'], format: date-time }
+
+    # ── страницы ──
+    PageBase:
+      type: object
+      required: [nextCursor]
+      properties:
+        nextCursor: { type: [string, 'null'] }
+    PostPage:
+      allOf:
+        - $ref: '#/components/schemas/PageBase'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/Post' } }
+    CommentPage:
+      allOf:
+        - $ref: '#/components/schemas/PageBase'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/Comment' } }
+    DialogPage:
+      allOf:
+        - $ref: '#/components/schemas/PageBase'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/Dialog' } }
+    MessagePage:
+      allOf:
+        - $ref: '#/components/schemas/PageBase'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/Message' } }
+    ReviewPage:
+      allOf:
+        - $ref: '#/components/schemas/PageBase'
+        - type: object
+          required: [items]
+          properties:
+            items: { type: array, items: { $ref: '#/components/schemas/Review' } }
+
+    # ── SSE-события (поле data) ──
+    MessageCreatedEvent:
+      type: object
+      required: [dialogId, message, unreadCount]
+      properties:
+        dialogId: { type: integer, format: int64 }
+        message: { $ref: '#/components/schemas/Message' }
+        unreadCount: { type: integer, minimum: 0, description: Новый счётчик у получателя. }
+    MessagesReadEvent:
+      type: object
+      required: [dialogId, readerId, upToMessageId]
+      properties:
+        dialogId: { type: integer, format: int64 }
+        readerId: { type: integer, format: int64 }
+        upToMessageId: { type: integer, format: int64 }
+    DialogCreatedEvent:
+      type: object
+      required: [dialog]
+      properties:
+        dialog: { $ref: '#/components/schemas/Dialog' }
+    DialogUpdatedEvent:
+      type: object
+      required: [dialog]
+      properties:
+        dialog: { $ref: '#/components/schemas/Dialog' }
+    DialogDeletedEvent:
+      type: object
+      required: [dialogId]
+      properties:
+        dialogId: { type: integer, format: int64 }
