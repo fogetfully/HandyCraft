@@ -32,7 +32,12 @@ export async function getPosts(
 ): Promise<FeedPage> {
   if (useFrontendMocks) {
     return {
-      items: demoPosts,
+      items: demoPosts.filter((post) => {
+        const matchesType = !params?.type || post.type === params.type;
+        const matchesCity =
+          !params?.city || post.author.city === params.city;
+        return matchesType && matchesCity;
+      }),
       nextCursor: null,
       source: "demo",
     };

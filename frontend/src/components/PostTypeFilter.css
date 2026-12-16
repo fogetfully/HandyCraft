@@ -1,0 +1,29 @@
+.post-type-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  
+}
+
+.post-type-filter__button {
+  padding: 8px 14px;
+  border: 1px solid var(--header-nav-border);
+  border-radius: 999px;
+  background: var(--header-nav-bg);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.post-type-filter__button--selected {
+  border: 1px solid var(--accent);
+  background: var(--header-nav-bg);
+  
+}
+
+.post-type-filter__button:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}

@@ -8,4 +8,4 @@ export const img = (id, seed, width = 800, height = 600) => ({
 });
 
 // UserBrief — краткая карточка автора, которая вкладывается в посты, комментарии, сообщения
-export const toBrief = ({ id, name, avatar }) => ({ id, name, avatar });
+export const toBrief = ({ id, name, avatar, city }) => ({ id, name, avatar, city });

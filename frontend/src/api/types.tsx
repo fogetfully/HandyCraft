@@ -19,6 +19,7 @@ export type UserBrief = {
   id: number;
   name: string;
   avatar?: Image | null;
+  city?: string | null;
 };
 
 export type Author = UserBrief;

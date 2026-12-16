@@ -1,0 +1,16 @@
+.city-filter {
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+}
+
+.city-filter select {
+  min-width: 200px;
+  padding: 8px 10px;
+  padding-right: 20px;
+  border: 1px solid var(--header-nav-border);
+  border-radius: 999px;
+  background: var(--header-nav-bg);
+  color: var(--text);
+  font: inherit;
+}

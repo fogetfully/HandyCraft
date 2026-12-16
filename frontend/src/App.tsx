@@ -1,4 +1,5 @@
-import { Navigate, Route, Routes } from "react-router";
+import { useEffect } from "react";
+import { Navigate, Route, Routes, useLocation } from "react-router";
 import Header from "./components/Header";
 import { useCurrentUser } from "./hooks/useCurrentUser";
 
@@ -14,18 +15,28 @@ import LoginPage from "./pages/LoginPage";
 
 function HomeRoute() {
   const { data: user } = useCurrentUser();
-  return user ? <Navigate to="/posts" replace /> : <HomePage />;
+  return user ? <Navigate to="/about" replace /> : <HomePage />;
+}
+
+function ScrollToTop() {
+  const { pathname, search } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname, search]);
+  return null;
 }
 
 function App() {
 
   return (
     <div>
+      <ScrollToTop />
       <Header />
 
       <Routes>
 
         <Route path={"/"} element={<HomeRoute />} />
+        <Route path={"about"} element={<HomePage />} />
         <Route path={"posts"} element={<PostsPage />} />
         <Route path={"posts/:id"} element={< PostsDetailPage />} />
         <Route path={"chats"} element={< ChatsPage />} />
