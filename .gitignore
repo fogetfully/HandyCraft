@@ -22,4 +22,4 @@ lerna-bedug.log*
 # --- IDE ---
 .idea/
 deploy.sh
-.env.server
+.env*
