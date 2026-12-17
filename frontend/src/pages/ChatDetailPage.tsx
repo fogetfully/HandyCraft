@@ -121,7 +121,9 @@ function MessageBubble({
 }) {
   return (
     <div className={`chat-message-row${own ? " is-own" : ""}`}>
-      <article className="chat-message">
+      <article
+        className={`chat-message${message.images.length > 0 ? " has-images" : ""}`}
+      >
         {message.content && (
           <p className="chat-message__text">{message.content}</p>
         )}
@@ -187,6 +189,7 @@ export default function ChatDetailPage() {
   const [content, setContent] = useState("");
   const [selectedFiles, setSelectedFiles] = useState<SelectedFile[]>([]);
   const [previewImage, setPreviewImage] = useState<Image | null>(null);
+  const [completionConfirmOpen, setCompletionConfirmOpen] = useState(false);
 
   useEffect(() => {
     return () => {
@@ -247,6 +250,7 @@ export default function ChatDetailPage() {
   const completionMutation = useMutation({
     mutationFn: () => confirmDialogCompletion(dialogId),
     onSuccess: async (dialog) => {
+      setCompletionConfirmOpen(false);
       queryClient.setQueryData(["dialog", dialogId], dialog);
       await queryClient.invalidateQueries({ queryKey: ["dialogs"] });
     },
@@ -468,35 +472,35 @@ export default function ChatDetailPage() {
                 to={`/users/${dialog.peer.id}`}
               >
                 <ChatAvatar peer={dialog.peer} />
-                <div>
+                <div className="chat-detail-header__identity">
                   <strong>{dialog.peer.name}</strong>
                   <span>{roleLabels[dialog.myRole]}</span>
                 </div>
               </Link>
             </div>
-            <Link
-              className="chat-detail-post"
-              to={`/posts/${dialog.post.id}`}
-            >
-              <span className="chat-detail-post__type">
-                {postTypeLabels[dialog.post.type]}
-              </span>
-              <strong>{dialog.post.title}</strong>
-            </Link>
-            <div className="chat-detail-completion">
-              <span>{completionLabel(dialog)}</span>
-              {!dialog.completion.completed &&
-                !dialog.completion.confirmedByMe && (
-                  <button
-                    type="button"
-                    disabled={completionMutation.isPending}
-                    onClick={() => completionMutation.mutate()}
-                  >
-                    {completionMutation.isPending
-                      ? "Подтверждаем..."
-                      : "Подтвердить завершение"}
-                  </button>
-                )}
+            <div className="chat-detail-context">
+              <Link
+                className="chat-detail-post"
+                to={`/posts/${dialog.post.id}`}
+              >
+                <span className="chat-detail-post__type">
+                  {postTypeLabels[dialog.post.type]}
+                </span>
+                <strong>{dialog.post.title}</strong>
+              </Link>
+              <div className="chat-detail-completion">
+                <span>{completionLabel(dialog)}</span>
+                {!dialog.completion.completed &&
+                  !dialog.completion.confirmedByMe && (
+                    <button
+                      type="button"
+                      disabled={completionMutation.isPending}
+                      onClick={() => setCompletionConfirmOpen(true)}
+                    >
+                      Подтвердить завершение
+                    </button>
+                  )}
+              </div>
             </div>
           </header>
 
@@ -637,6 +641,39 @@ export default function ChatDetailPage() {
           </div>
         </section>
       </div>
+
+      <MuiDialog
+        open={completionConfirmOpen}
+        onClose={() => setCompletionConfirmOpen(false)}
+        maxWidth="xs"
+        fullWidth
+      >
+        <div className="chat-completion-dialog">
+          <h2>Подтвердить завершение сделки?</h2>
+          <p>
+            После подтверждения статус сделки будет обновлён.
+          </p>
+          <div className="chat-completion-dialog__actions">
+            <button
+              className="chat-completion-dialog__cancel"
+              type="button"
+              onClick={() => setCompletionConfirmOpen(false)}
+            >
+              Отмена
+            </button>
+            <button
+              className="chat-completion-dialog__confirm"
+              type="button"
+              disabled={completionMutation.isPending}
+              onClick={() => completionMutation.mutate()}
+            >
+              {completionMutation.isPending
+                ? "Завершаем..."
+                : "Завершить"}
+            </button>
+          </div>
+        </div>
+      </MuiDialog>
 
       <MuiDialog
         open={Boolean(previewImage)}
