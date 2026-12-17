@@ -119,6 +119,7 @@
   font-size: 15px;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
+  line-clamp: 3;
 }
 
 .post-card__price {
