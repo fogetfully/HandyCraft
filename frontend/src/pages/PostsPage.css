@@ -1,7 +1,8 @@
 .main {
-  width: min(100%, 1280px);
-  margin: 0 auto;
-  padding: 24px;
+  width: 100%;
+  max-width: var(--page-max-width);
+  margin-inline: auto;
+  padding: 24px var(--page-padding-x);
   box-sizing: border-box;
 }
 
@@ -10,10 +11,4 @@
   flex-wrap: wrap;
   gap: 12px;
   margin-bottom: 20px;
-}
-
-@media (max-width: 600px) {
-  .main {
-    padding: 16px;
-  }
 }

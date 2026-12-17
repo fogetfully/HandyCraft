@@ -1,7 +1,8 @@
 .post-detail-page {
-  width: min(100%, 1240px);
-  margin: 0 auto;
-  padding: 28px 28px 72px;
+  width: 100%;
+  max-width: var(--page-max-width);
+  margin-inline: auto;
+  padding: 28px var(--page-padding-x) 72px;
   box-sizing: border-box;
   text-align: left;
 }
@@ -166,11 +167,90 @@
   border-bottom: 1px solid rgba(143, 48, 8, 0.16);
 }
 
-.post-detail-actions .MuiButton-root {
-  min-height: 44px;
-  border-radius: 12px;
-  font-weight: 700;
+.post-detail-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 22px;
+  border-radius: 9999px;
+  font-family: var(--sans);
+  font-size: 15px;
+  font-weight: 500;
   text-transform: none;
+  white-space: nowrap;
+  box-sizing: border-box;
+  cursor: pointer;
+  transition: transform 180ms cubic-bezier(0.2, 0, 0, 1),
+    background-color 180ms ease, border-color 180ms ease,
+    color 180ms ease, filter 180ms ease;
+}
+
+.post-detail-action--primary {
+  border: 1px solid transparent;
+  background: var(--accent);
+  color: var(--surface-card);
+}
+
+.post-detail-action--primary:hover:not(:disabled) {
+  filter: brightness(0.92);
+  transform: translateY(-2px);
+}
+
+.post-detail-action--secondary {
+  border: 1px solid var(--border);
+  background: var(--surface-card);
+  color: var(--text);
+}
+
+.post-detail-action--secondary.is-active {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.post-detail-action--secondary:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+  color: var(--accent);
+  transform: translateY(-2px);
+}
+
+.post-detail-action:active:not(:disabled) {
+  transform: translateY(0) scale(0.98);
+}
+
+.post-detail-action:focus-visible,
+.post-detail-retry:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.post-detail-action:disabled {
+  cursor: default;
+  opacity: 0.65;
+}
+
+.post-detail-retry {
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  background: var(--surface-card);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .post-detail-action {
+    transition: none;
+  }
+
+  .post-detail-action:hover,
+  .post-detail-action:active {
+    transform: none;
+  }
 }
 
 .post-detail-social {
@@ -306,10 +386,32 @@
   margin-bottom: 26px;
 }
 
-.post-comment-form .MuiButton-root {
+.post-comment-submit {
   min-height: 56px;
-  border-radius: 12px;
+  padding: 0 22px;
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  background: var(--accent);
+  color: var(--surface-card);
+  font: inherit;
+  font-weight: 500;
   text-transform: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.post-comment-submit:hover:not(:disabled) {
+  filter: brightness(0.92);
+}
+
+.post-comment-submit:disabled {
+  cursor: default;
+  opacity: 0.65;
+}
+
+.post-comment-submit:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .post-comments__list {
@@ -422,7 +524,7 @@
     flex-direction: column;
   }
 
-  .post-comment-form .MuiButton-root {
+  .post-comment-submit {
     align-self: flex-end;
     min-height: 44px;
   }

@@ -9,6 +9,8 @@ import PostsDetailPage from "./pages/PostsDetailPage";
 import ChatsPage from "./pages/ChatsPage";
 import ChatDetailPage from "./pages/ChatDetailPage";
 import ProfilePage from "./pages/ProfilePage";
+import UserProfilePage from "./pages/UserProfilePage";
+import EditProfilePage from "./pages/EditProfilePage";
 import AddPostPage from "./pages/AddPostPage";
 import RegisterPage from "./pages/RegisterPage";
 import LoginPage from "./pages/LoginPage";
@@ -42,6 +44,8 @@ function App() {
         <Route path={"chats"} element={< ChatsPage />} />
         <Route path={"chats/:id"} element={< ChatDetailPage />} />
         <Route path={"profile"} element={< ProfilePage />} />
+        <Route path={"profile/edit"} element={< EditProfilePage />} />
+        <Route path={"users/:id"} element={< UserProfilePage />} />
         <Route path={"add-post"} element={< AddPostPage />} />
 
         <Route path={"register"} element={< RegisterPage />} />
