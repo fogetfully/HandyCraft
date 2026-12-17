@@ -117,6 +117,12 @@
   background-color: var(--header-tab-hover);
 }
 
+.header-button.is-active {
+  border-color: var(--accent);
+  background-color: var(--accent-bg);
+  color: var(--accent);
+}
+
 .header-button-create {
   background-color: var(--header-logo-bg);
   color: var(--header-text);

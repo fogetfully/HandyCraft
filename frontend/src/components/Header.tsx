@@ -1,9 +1,11 @@
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { useCurrentUser } from "../hooks/useCurrentUser";
 import "./Header.css";
 
 export default function Header() {
   const { data: user, isLoading } = useCurrentUser();
+  const { pathname } = useLocation();
+  const chatsActive = pathname === "/chats" || pathname.startsWith("/chats/");
 
   return (
     <header className="header">
@@ -42,7 +44,11 @@ export default function Header() {
           </Link>
           {user ? (
             <>
-              <Link to="/chats" className="header-button">
+              <Link
+                to="/chats"
+                className={`header-button${chatsActive ? " is-active" : ""}`}
+                aria-current={chatsActive ? "page" : undefined}
+              >
                 Чаты
               </Link>
               <Link
