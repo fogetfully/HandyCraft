@@ -17,7 +17,7 @@ export default function PostCard({ post }: PostCardProps) {
 
     return (
         <Link className="post-card-link" to={`/posts/${post.id}`}>
-        <article className="post-card">
+        <article className={`post-card ${post.type}`}>
             {image ? (
                 <div className="post-card__image-wrap">
                     <img

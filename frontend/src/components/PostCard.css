@@ -20,6 +20,30 @@
   box-shadow: 0 8px 24px rgba(67, 38, 21, 0.06);
   transition: transform 160ms ease, box-shadow 160ms ease;
 }
+/* 
+.idea {
+  border: 1.5px solid var(--border);
+}
+
+.product {
+  border: 1.5px solid transparent;
+  border-radius: 18px;
+  background-image:
+    linear-gradient(#fffaf5, #fffaf5),
+    linear-gradient(120deg, var(--border), var(--accent));
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
+}
+
+.order {
+  border: 1.5px solid transparent;
+  border-radius: 18px;
+  background-image:
+    linear-gradient(#fffaf5, #fffaf5),
+    linear-gradient(120deg, var(--border), #037c80);
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
+} */
 
 .post-card:hover {
   transform: translateY(-3px);
@@ -49,11 +73,10 @@
   left: 0;
   padding: 8px 14px;
   border-radius: 0 0 14px 0;
-  color: #fffaf5;
-  background: #8f3008;
+  background: var(--border); 
+  color: white;
   font-size: 13px;
   font-weight: 650;
-  letter-spacing: 0.02em;
 }
 
 .post-card__empty-header {
