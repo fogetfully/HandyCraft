@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Box,
@@ -110,7 +110,7 @@ const postTypeLabels: Record<PostType, string> = {
 };
 
 const cardSurface = {
-  bgcolor: "var(--header-nav-bg)",
+  bgcolor: "var(--surface-card)",
   border: "1px solid var(--header-nav-border)",
   borderRadius: "20px",
   boxShadow: "none",
@@ -166,9 +166,9 @@ function PostPreviewCard({ post }: { post: Post }) {
             display: "inline-block",
             bgcolor: "var(--header-logo-bg)",
             borderRadius: "9999px",
-            color: "#fff",
+            color: "var(--surface-card)",
             fontSize: 12,
-            fontWeight: 700,
+            fontWeight: 600,
             mb: 1,
             px: 1.25,
             py: 0.25,
@@ -182,7 +182,7 @@ function PostPreviewCard({ post }: { post: Post }) {
             color: "var(--text-h)",
             fontFamily: "var(--sans)",
             fontSize: 16,
-            fontWeight: 700,
+            fontWeight: 600,
             lineHeight: 1.35,
             overflow: "hidden",
             textOverflow: "ellipsis",
@@ -200,17 +200,53 @@ function PostPreviewCard({ post }: { post: Post }) {
 
 export default function StartPage() {
   const railRef = useRef<HTMLDivElement>(null);
+  const [railScrollState, setRailScrollState] = useState({
+    canScrollLeft: false,
+    canScrollRight: false,
+  });
   const { data, isError, isPending } = useQuery({
     queryKey: ["home-preview-posts"],
     queryFn: ({ signal }) => getPosts({ limit: 10 }, signal),
   });
   const posts = data?.items ?? [];
 
+  useEffect(() => {
+    const rail = railRef.current;
+    if (!rail) return;
+
+    const updateRailState = () => {
+      const nextState = {
+        canScrollLeft: rail.scrollLeft > 1,
+        canScrollRight:
+          rail.scrollLeft + rail.clientWidth < rail.scrollWidth - 1,
+      };
+      setRailScrollState(nextState);
+    };
+
+    const frame = window.requestAnimationFrame(updateRailState);
+    rail.addEventListener("scroll", updateRailState);
+    window.addEventListener("resize", updateRailState);
+
+    return () => {
+      window.cancelAnimationFrame(frame);
+      rail.removeEventListener("scroll", updateRailState);
+      window.removeEventListener("resize", updateRailState);
+    };
+  }, [isPending, posts.length]);
+
   const scrollRail = (direction: -1 | 1) => {
     if (!railRef.current) return;
-    railRef.current.scrollBy({
+    const rail = railRef.current;
+    rail.scrollBy({
       left: direction * railRef.current.clientWidth * 0.8,
       behavior: "smooth",
+    });
+    window.requestAnimationFrame(() => {
+      setRailScrollState({
+        canScrollLeft: rail.scrollLeft > 1,
+        canScrollRight:
+          rail.scrollLeft + rail.clientWidth < rail.scrollWidth - 1,
+      });
     });
   };
 
@@ -225,7 +261,13 @@ export default function StartPage() {
           py: { xs: 3, md: 0 },
         }}
       >
-        <Container maxWidth="xl" sx={{ maxWidth: "1360px !important" }}>
+        <Container
+          maxWidth={false}
+          sx={{
+            maxWidth: "var(--page-max-width)",
+            px: "var(--page-padding-x)",
+          }}
+        >
           <Box
             sx={{
               alignItems: "center",
@@ -317,7 +359,7 @@ export default function StartPage() {
                     bgcolor: "var(--header-logo-bg)",
                     borderRadius: "9999px",
                     boxShadow: "none",
-                    color: "#fff",
+                    color: "var(--surface-card)",
                     fontFamily: "var(--sans)",
                     fontWeight: 600,
                     px: 3,
@@ -340,7 +382,7 @@ export default function StartPage() {
                   disableElevation
                   sx={{
                     bgcolor: "var(--header-nav-bg)",
-                    border: "1px solid var(--header-nav-border)",
+                    border: "1px solid var(--border)",
                     borderRadius: "9999px",
                     boxShadow: "none",
                     color: "var(--text-h)",
@@ -351,14 +393,14 @@ export default function StartPage() {
                     textTransform: "none",
                     transition: "background-color 0.15s ease, border-color 0.15s ease",
                     "&:hover": {
-                      bgcolor: "var(--header-nav-border)",
-                      borderColor: "var(--header-logo-bg)",
+                      bgcolor: "var(--header-tab-hover)",
+                      borderColor: "var(--accent)",
                       boxShadow: "none",
                     },
                     "&:focus, &:focus-visible": { boxShadow: "none" },
                   }}
                 >
-                  Я уже часть коммьюнити
+                  Уже в сообществе
                 </Button>
               </Stack>
             </Stack>
@@ -411,7 +453,14 @@ export default function StartPage() {
         </Container>
       </Box>
 
-      <Container maxWidth="lg" sx={{ pb: { xs: 6, md: 9 } }}>
+      <Container
+        maxWidth={false}
+        sx={{
+          maxWidth: "var(--page-max-width)",
+          px: "var(--page-padding-x)",
+          pb: { xs: 6, md: 9 },
+        }}
+      >
         <Box
           component="section"
           aria-label="Возможности HandyCraft"
@@ -474,7 +523,7 @@ export default function StartPage() {
                     bgcolor: "var(--header-logo-bg)",
                     borderRadius: "9999px",
                     boxShadow: "none",
-                    color: "#fff",
+                    color: "var(--surface-card)",
                     fontFamily: "var(--sans)",
                     fontWeight: 600,
                     px: 2.25,
@@ -506,7 +555,7 @@ export default function StartPage() {
                 fontFamily: "var(--sans)",
                 fontSize: { xs: 25, md: 32 },
                 fontWeight: 900,
-                letterSpacing: "-0.035em",
+                letterSpacing: "normal",
               }}
             >
               Свежее в сообществе
@@ -515,11 +564,46 @@ export default function StartPage() {
               <IconButton
                 aria-label="Прокрутить публикации влево"
                 onClick={() => scrollRail(-1)}
+                disabled={!railScrollState.canScrollLeft}
                 sx={{
-                  ...cardSurface,
-                  transition: "background-color 0.15s ease, border-color 0.15s ease",
-                  "&:hover": { bgcolor: "var(--header-nav-border)", boxShadow: "none" },
-                  "&:focus, &:focus-visible": { boxShadow: "none" },
+                  width: 40,
+                  height: 40,
+                  minWidth: 40,
+                  padding: 0,
+                  borderRadius: "50%",
+                  flexShrink: 0,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  boxSizing: "border-box",
+                  bgcolor: "var(--surface-card)",
+                  border: "1px solid var(--border)",
+                  color: "var(--text)",
+                  transition:
+                    "transform 180ms ease, background-color 180ms ease, border-color 180ms ease, color 180ms ease",
+                  "&:hover:not(.Mui-disabled)": {
+                    bgcolor: "var(--accent-bg)",
+                    borderColor: "var(--accent)",
+                    color: "var(--accent)",
+                    transform: "translateY(-1px)",
+                  },
+                  "&:active:not(.Mui-disabled)": {
+                    transform: "scale(0.96)",
+                  },
+                  "&.Mui-disabled": {
+                    opacity: 0.55,
+                    cursor: "default",
+                  },
+                  "&:focus-visible": {
+                    outline: "2px solid var(--accent)",
+                    outlineOffset: "2px",
+                  },
+                  "@media (prefers-reduced-motion: reduce)": {
+                    transition: "none",
+                    "&:hover:not(.Mui-disabled), &:active:not(.Mui-disabled)": {
+                      transform: "none",
+                    },
+                  },
                 }}
               >
                 ‹
@@ -527,11 +611,46 @@ export default function StartPage() {
               <IconButton
                 aria-label="Прокрутить публикации вправо"
                 onClick={() => scrollRail(1)}
+                disabled={!railScrollState.canScrollRight}
                 sx={{
-                  ...cardSurface,
-                  transition: "background-color 0.15s ease, border-color 0.15s ease",
-                  "&:hover": { bgcolor: "var(--header-nav-border)", boxShadow: "none" },
-                  "&:focus, &:focus-visible": { boxShadow: "none" },
+                  width: 40,
+                  height: 40,
+                  minWidth: 40,
+                  padding: 0,
+                  borderRadius: "50%",
+                  flexShrink: 0,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  boxSizing: "border-box",
+                  bgcolor: "var(--surface-card)",
+                  border: "1px solid var(--border)",
+                  color: "var(--text)",
+                  transition:
+                    "transform 180ms ease, background-color 180ms ease, border-color 180ms ease, color 180ms ease",
+                  "&:hover:not(.Mui-disabled)": {
+                    bgcolor: "var(--accent-bg)",
+                    borderColor: "var(--accent)",
+                    color: "var(--accent)",
+                    transform: "translateY(-1px)",
+                  },
+                  "&:active:not(.Mui-disabled)": {
+                    transform: "scale(0.96)",
+                  },
+                  "&.Mui-disabled": {
+                    opacity: 0.55,
+                    cursor: "default",
+                  },
+                  "&:focus-visible": {
+                    outline: "2px solid var(--accent)",
+                    outlineOffset: "2px",
+                  },
+                  "@media (prefers-reduced-motion: reduce)": {
+                    transition: "none",
+                    "&:hover:not(.Mui-disabled), &:active:not(.Mui-disabled)": {
+                      transform: "none",
+                    },
+                  },
                 }}
               >
                 ›
@@ -545,10 +664,13 @@ export default function StartPage() {
               display: "flex",
               gap: 2,
               overflowX: "auto",
+              pt: 1,
               pb: 2,
               scrollBehavior: "smooth",
               scrollSnapType: "x mandatory",
-              scrollbarWidth: "thin",
+              scrollbarWidth: "none",
+              msOverflowStyle: "none",
+              "&::-webkit-scrollbar": { display: "none" },
               "& > *": { scrollSnapAlign: "start" },
             }}
           >
@@ -601,6 +723,8 @@ export default function StartPage() {
 
             {!isPending && (
               <Card
+                component={Link}
+                to="/posts"
                 elevation={0}
                 sx={{
                   ...cardSurface,
@@ -612,34 +736,109 @@ export default function StartPage() {
                     lg: "0 0 calc((100% - 64px) / 5)",
                   },
                   justifyContent: "center",
+                  alignSelf: "stretch",
                   minHeight: 300,
+                  p: 3,
+                  gap: 1.5,
                   scrollSnapAlign: "start",
+                  border: "1px solid var(--border)",
+                  bgcolor: "var(--surface-card)",
+                  flexDirection: "column",
+                  textAlign: "center",
+                  textDecoration: "none",
+                  transition:
+                    "transform 180ms cubic-bezier(0.2, 0, 0, 1), border-color 180ms ease",
+                  "&:hover": {
+                    transform: "translateY(-3px)",
+                    borderColor: "var(--accent)",
+                  },
+                  "&:hover .start-all-card__title": {
+                    color: "var(--accent)",
+                  },
+                  "&:hover .start-all-card__circle": {
+                    bgcolor: "var(--accent)",
+                  },
+                  "&:hover .start-all-card__icon": {
+                    color: "var(--surface-card)",
+                    transform: "translateX(4px)",
+                  },
+                  "&:active": {
+                    transform: "translateY(0) scale(0.99)",
+                  },
+                  "&:focus-visible": {
+                    outline: "2px solid var(--accent)",
+                    outlineOffset: "2px",
+                  },
+                  "@media (prefers-reduced-motion: reduce)": {
+                    transition: "none",
+                    "&:hover, &:active": {
+                      transform: "none",
+                    },
+                    "&:hover .start-all-card__icon": {
+                      transform: "none",
+                    },
+                  },
                 }}
               >
-                <Button
-                  component={Link}
-                  to="/posts"
-                  disableElevation
+                <Box
+                  className="start-all-card__circle"
                   sx={{
-                    bgcolor: "var(--accent)",
-                    borderRadius: "9999px",
-                    boxShadow: "none",
-                    color: "#fff",
-                    fontFamily: "var(--sans)",
-                    fontWeight: 700,
-                    px: 3,
-                    py: 1.2,
-                    textTransform: "none",
-                    transition: "background-color 0.15s ease, border-color 0.15s ease",
-                    "&:hover": {
-                      bgcolor: "var(--header-logo-bg)",
-                      boxShadow: "none",
-                    },
-                    "&:focus, &:focus-visible": { boxShadow: "none" },
+                    width: 54,
+                    height: 54,
+                    display: "grid",
+                    placeItems: "center",
+                    borderRadius: "50%",
+                    bgcolor: "var(--accent-bg)",
+                    border: "1px solid var(--accent-border)",
+                    transition: "background-color 180ms ease",
+                  }}
+                >
+                  <Box
+                    component="svg"
+                    className="start-all-card__icon"
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    sx={{
+                      width: 20,
+                      height: 20,
+                      color: "var(--accent)",
+                      fill: "none",
+                      transition: "transform 180ms ease, color 180ms ease",
+                    }}
+                  >
+                    <path
+                      d="M5 12h14m-5-5 5 5-5 5"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </Box>
+                </Box>
+                <Typography
+                  className="start-all-card__title"
+                  component="span"
+                  sx={{
+                    color: "var(--text-h)",
+                    fontSize: 18,
+                    fontWeight: 600,
+                    transition: "color 180ms ease",
                   }}
                 >
                   Посмотреть все
-                </Button>
+                </Typography>
+                <Typography
+                  component="span"
+                  sx={{
+                    maxWidth: 180,
+                    color: "var(--text-muted)",
+                    fontSize: 14,
+                    fontWeight: 400,
+                    lineHeight: 1.45,
+                  }}
+                >
+                  Все идеи, заказы и товары сообщества
+                </Typography>
               </Card>
             )}
           </Box>

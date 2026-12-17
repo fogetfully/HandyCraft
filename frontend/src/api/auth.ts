@@ -1,7 +1,15 @@
-import { apiClient, setAccessToken } from "./apiClient";
+import {
+  apiClient,
+  setAccessToken,
+  useFrontendMocks,
+} from "./apiClient";
+import { authResponse } from "../mocks/auth.js";
 import type { AuthResponse, LoginRequest, RegisterRequest } from "./types";
 
 export async function register(input: RegisterRequest): Promise<void> {
+  if (useFrontendMocks) {
+    return;
+  }
   await apiClient.post("/auth/register", input);
 }
 
@@ -14,12 +22,22 @@ export async function resendVerification(email: string): Promise<void> {
 }
 
 export async function login(input: LoginRequest): Promise<AuthResponse> {
+  if (useFrontendMocks) {
+    setAccessToken(authResponse.accessToken);
+    return authResponse;
+  }
+
   const { data } = await apiClient.post<AuthResponse>("/auth/login", input);
   setAccessToken(data.accessToken);
   return data;
 }
 
 export async function refreshAccessToken(): Promise<AuthResponse> {
+  if (useFrontendMocks) {
+    setAccessToken(authResponse.accessToken);
+    return authResponse;
+  }
+
   const { data } = await apiClient.post<AuthResponse>("/auth/refresh");
   setAccessToken(data.accessToken);
   return data;
@@ -27,6 +45,11 @@ export async function refreshAccessToken(): Promise<AuthResponse> {
 }
 
 export async function logout(): Promise<void> {
+  if (useFrontendMocks) {
+    setAccessToken(null);
+    return;
+  }
+
   await apiClient.post("/auth/logout");
   setAccessToken(null);
 }

@@ -1,7 +1,7 @@
 export default function AddPostPage() {
-    return (
-        <div>
-            <h1>Add Post Page</h1>
-        </div>
-    )
+  return (
+    <main className="page-shell">
+      <h1>Add Post Page</h1>
+    </main>
+  );
 }

@@ -1,11 +1,13 @@
 
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Box, Button, CircularProgress, TextField } from "@mui/material";
-import { useParams } from "react-router";
+import { Alert, Box, CircularProgress, TextField } from "@mui/material";
+import { useLocation, useNavigate, useParams } from "react-router";
 import { createComment, getPostComments } from "../api/comments";
 import { bookmarkPost, getPost, likePost, unlikePost, unbookmarkPost } from "../api/posts";
+import { startDialog } from "../api/dialogs";
 import type { Comment } from "../api/types";
+import { useCurrentUser } from "../hooks/useCurrentUser";
 import "./PostsDetailPage.css";
 
 const typeLabels = {
@@ -46,6 +48,8 @@ function CommentItem({ comment }: { comment: Comment }) {
 
 export default function PostsDetailPage() {
   const { id: idParam } = useParams();
+  const location = useLocation();
+  const navigate = useNavigate();
   const postId = Number(idParam);
   const validPostId = Number.isInteger(postId) && postId > 0;
   const queryClient = useQueryClient();
@@ -59,6 +63,7 @@ export default function PostsDetailPage() {
   } | null>(null);
   const [commentText, setCommentText] = useState("");
   const [interactionError, setInteractionError] = useState("");
+  const currentUser = useCurrentUser();
 
   const postQuery = useQuery({
     queryKey: ["post", postId],
@@ -79,6 +84,13 @@ export default function PostsDetailPage() {
       await queryClient.invalidateQueries({ queryKey: ["post-comments", postId] });
       await queryClient.invalidateQueries({ queryKey: ["post", postId] });
       await queryClient.invalidateQueries({ queryKey: ["posts"] });
+    },
+  });
+  const dialogMutation = useMutation({
+    mutationFn: () => startDialog(postId, {}),
+    onSuccess: async (dialog) => {
+      await queryClient.invalidateQueries({ queryKey: ["dialogs"] });
+      navigate(`/chats/${dialog.id}`);
     },
   });
 
@@ -166,6 +178,22 @@ export default function PostsDetailPage() {
     commentInputRef.current?.focus({ preventScroll: true });
   }
 
+  function handleRespond() {
+    if (currentUser.isPending) {
+      return;
+    }
+
+    if (!currentUser.data) {
+      navigate("/login", {
+        replace: true,
+        state: { from: location.pathname },
+      });
+      return;
+    }
+
+    dialogMutation.mutate();
+  }
+
   return (
     <main className="post-detail-page">
 
@@ -210,15 +238,41 @@ export default function PostsDetailPage() {
           )}
 
           <div className="post-detail-actions">
-            {post.type === "order" && (
-              <Button variant="contained" onClick={focusComments}>
-                Откликнуться
-              </Button>
+            {post.type === "order" &&
+              currentUser.data?.id !== post.author.id && (
+              <button
+                className="post-detail-action post-detail-action--primary"
+                type="button"
+                disabled={currentUser.isPending || dialogMutation.isPending}
+                onClick={handleRespond}
+              >
+                {dialogMutation.isPending ? "Открываем чат..." : "Откликнуться"}
+              </button>
             )}
-            <Button variant="outlined" onClick={() => void toggleBookmark()}>
+            <button
+              className={`post-detail-action post-detail-action--secondary${bookmarked ? " is-active" : ""}`}
+              type="button"
+              onClick={() => void toggleBookmark()}
+            >
               {bookmarked ? "✓ В закладках" : "☆ В закладки"}
-            </Button>
+            </button>
           </div>
+          {dialogMutation.isError && (
+            <Alert
+              severity="error"
+              action={
+                <button
+                  className="post-detail-retry"
+                  type="button"
+                  onClick={() => dialogMutation.mutate()}
+                >
+                  Повторить
+                </button>
+              }
+            >
+              Не удалось открыть чат. Попробуйте ещё раз.
+            </Alert>
+          )}
           {interactionError && <Alert severity="error">{interactionError}</Alert>}
 
           <div className="post-detail-social">
@@ -302,13 +356,13 @@ export default function PostsDetailPage() {
             value={commentText}
             onChange={(event) => setCommentText(event.target.value)}
           />
-          <Button
+          <button
+            className="post-comment-submit"
             type="submit"
-            variant="contained"
             disabled={!commentText.trim() || commentMutation.isPending}
           >
             {commentMutation.isPending ? "Отправляем..." : "Отправить"}
-          </Button>
+          </button>
         </form>
 
         {commentMutation.isError && (

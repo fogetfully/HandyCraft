@@ -1,7 +1,7 @@
 export default function ChatsPage() {
-    return (
-        <div>
-            <h1>Chats Page</h1>
-        </div>
-    )
-}   
+  return (
+    <main className="page-shell">
+      <h1>Chats Page</h1>
+    </main>
+  );
+}

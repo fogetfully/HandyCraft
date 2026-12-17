@@ -3,7 +3,8 @@ import { Link } from "react-router";
 import "./PostCard.css";
 
 type PostCardProps = {
-    post: Post
+    post: Post;
+    interactive?: boolean;
 };
 
 const typeLabels = {
@@ -12,11 +13,10 @@ const typeLabels = {
     product: "Товар",
 } as const;
 
-export default function PostCard({ post }: PostCardProps) {
+export default function PostCard({ post, interactive = true }: PostCardProps) {
     const image = post.images[0];
 
-    return (
-        <Link className="post-card-link" to={`/posts/${post.id}`}>
+    const card = (
         <article className="post-card">
             {image ? (
                 <div className="post-card__image-wrap">
@@ -64,6 +64,15 @@ export default function PostCard({ post }: PostCardProps) {
                 </div>
             </div>
         </article>
+    );
+
+    if (!interactive) {
+        return <div className="post-card-link">{card}</div>;
+    }
+
+    return (
+        <Link className="post-card-link" to={`/posts/${post.id}`}>
+            {card}
         </Link>
     );
 }

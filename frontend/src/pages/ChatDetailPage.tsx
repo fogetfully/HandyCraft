@@ -1,7 +1,7 @@
 export default function ChatDetailPage() {
-    return (
-        <div>
-            <h1>Chat Detail Page</h1>
-        </div>
-    )
+  return (
+    <main className="page-shell">
+      <h1>Chat Detail Page</h1>
+    </main>
+  );
 }

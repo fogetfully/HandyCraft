@@ -9,18 +9,25 @@
 
 .post-type-filter__button {
   padding: 8px 14px;
-  border: 1px solid var(--header-nav-border);
+  border: 1.5px solid var(--header-nav-border);
   border-radius: 999px;
   background: var(--header-nav-bg);
   color: var(--text);
   font: inherit;
   cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease;
 }
 
 .post-type-filter__button--selected {
-  border: 1px solid var(--accent);
-  background: var(--header-nav-bg);
-  
+  border-color: var(--accent);
+  background: var(--accent-bg);
+  color: var(--text-h);
+  font-weight: 600;
+}
+
+.post-type-filter__button:not(.post-type-filter__button--selected):hover {
+  border-color: var(--accent);
+  background: var(--accent-bg);
 }
 
 .post-type-filter__button:focus-visible {

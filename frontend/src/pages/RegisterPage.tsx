@@ -108,13 +108,13 @@ export default function RegisterPage() {
   return (
     <Box
       component="main"
+      className="page-container"
       sx={{
         alignItems: "center",
         bgcolor: "var(--bg)",
         display: "flex",
         justifyContent: "center",
         minHeight: "calc(100svh - 68px)",
-        px: 2,
         py: 4,
       }}
     >
