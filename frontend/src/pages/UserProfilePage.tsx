@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Alert,
   Button,
@@ -22,18 +22,26 @@ import {
 import ProfileHeader from "../components/ProfileHeader";
 import ProfileLoading from "../components/ProfileLoading";
 import ProfilePosts from "../components/ProfilePosts";
+import { useFrontendMocks } from "../api/apiClient";
+import { startDialog } from "../api/dialogs";
+import { getUserPosts } from "../api/posts";
 import { getUser } from "../api/users";
+import { posts as demoPosts } from "../mocks/posts.js";
 import { useCurrentUser } from "../hooks/useCurrentUser";
 import "./ProfilePage.css";
 
 type UserProfileActionsProps = {
   isAuthenticated: boolean;
+  isWriting: boolean;
+  writeDisabled: boolean;
   onWrite: () => void;
   onReport: () => void;
 };
 
 function UserProfileActions({
   isAuthenticated,
+  isWriting,
+  writeDisabled,
   onWrite,
   onReport,
 }: UserProfileActionsProps) {
@@ -81,6 +89,7 @@ function UserProfileActions({
       <button
         className="profile-header__write"
         type="button"
+        disabled={writeDisabled}
         onClick={handleWrite}
       >
         <svg
@@ -98,7 +107,7 @@ function UserProfileActions({
             strokeLinejoin="round"
           />
         </svg>
-        Написать
+        {isWriting ? "Открываем чат..." : "Написать"}
       </button>
       <button
         className="profile-header__report"
@@ -211,6 +220,8 @@ function UserNotFound() {
 
 export default function UserProfilePage() {
   const [notice, setNotice] = useState<string | null>(null);
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const { id } = useParams();
   const userId = Number(id);
   const validUserId = Number.isInteger(userId) && userId > 0;
@@ -220,6 +231,62 @@ export default function UserProfilePage() {
     queryFn: () => getUser(userId),
     enabled: validUserId,
   });
+  const activePostQuery = useQuery({
+    queryKey: ["profile-dialog-post", userId],
+    queryFn: async () => {
+      if (useFrontendMocks) {
+        return (
+          demoPosts.find(
+            (post) =>
+              post.author.id === userId &&
+              post.status === "active" &&
+              (post.type === "order" || post.type === "product"),
+          ) ?? null
+        );
+      }
+
+      const page = await getUserPosts(userId, {
+        limit: 50,
+        status: "active",
+      });
+      return (
+        page.items.find(
+          (post) => post.type === "order" || post.type === "product",
+        ) ?? null
+      );
+    },
+    enabled: validUserId,
+  });
+  const dialogMutation = useMutation({
+    mutationFn: (postId: number) => startDialog(postId, {}),
+    onSuccess: async (dialog) => {
+      await queryClient.invalidateQueries({ queryKey: ["dialogs"] });
+      navigate(`/chats/${dialog.id}`);
+    },
+  });
+
+  const handleWrite = () => {
+    setNotice(null);
+
+    if (activePostQuery.isPending) {
+      return;
+    }
+
+    if (activePostQuery.isError) {
+      setNotice("Не удалось найти публикацию для открытия диалога.");
+      return;
+    }
+
+    const post = activePostQuery.data;
+    if (!post) {
+      setNotice(
+        "У пользователя нет активных публикаций для открытия диалога.",
+      );
+      return;
+    }
+
+    dialogMutation.mutate(post.id);
+  };
 
   if (!validUserId) {
     return <UserNotFound />;
@@ -298,11 +365,11 @@ export default function UserProfilePage() {
         actions={
           <UserProfileActions
             isAuthenticated={Boolean(currentUser.data)}
-            onWrite={() =>
-              setNotice(
-                "Чтобы начать диалог с мастером, откройте любую его публикацию.",
-              )
+            isWriting={dialogMutation.isPending}
+            writeDisabled={
+              activePostQuery.isPending || dialogMutation.isPending
             }
+            onWrite={handleWrite}
             onReport={() =>
               setNotice(
                 "Обращение зафиксировано локально — отправка на сервер будет подключена позже.",
@@ -324,6 +391,45 @@ export default function UserProfilePage() {
           }}
         >
           {notice}
+        </Alert>
+      )}
+      {activePostQuery.isError && (
+        <Alert
+          severity="error"
+          action={
+            <button
+              className="profile-page__retry"
+              type="button"
+              onClick={() => void activePostQuery.refetch()}
+            >
+              Повторить
+            </button>
+          }
+          sx={{ mt: 2 }}
+        >
+          Не удалось загрузить публикации пользователя.
+        </Alert>
+      )}
+      {dialogMutation.isError && (
+        <Alert
+          severity="error"
+          action={
+            <button
+              className="profile-page__retry"
+              type="button"
+              onClick={() => {
+                const post = activePostQuery.data;
+                if (post) {
+                  dialogMutation.mutate(post.id);
+                }
+              }}
+            >
+              Повторить
+            </button>
+          }
+          sx={{ mt: 2 }}
+        >
+          Не удалось открыть чат. Попробуйте ещё раз.
         </Alert>
       )}
       <ProfilePosts userId={userId} isOwn={false} status="active" />
