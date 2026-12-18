@@ -17,11 +17,3 @@ func New(store *storage.Storage, cfg config.Config) *Usecase {
 		cfg:   cfg,
 	}
 }
-
-//func (u *Usecase) listPublication(ctx context.Context) {
-//	//
-//}
-//
-//func (u *Usecase) publicationByID(ctx context.Context) {
-//
-//}

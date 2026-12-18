@@ -38,10 +38,10 @@ func TestListPublicationsReturnsDemoFeed(t *testing.T) {
 		t.Fatalf("decode feed response: %v", err)
 	}
 	if len(page.Items) != 14 {
-		t.Fatalf("expected 14 demo posts, got %d", len(page.Items))
+		t.Fatalf("expected 14 demo publications, got %d", len(page.Items))
 	}
 	if page.Items[0].Type != "idea" || page.Items[0].Title == "" || len(page.Items[0].Images) == 0 {
-		t.Fatalf("first demo post is missing its expected content: %+v", page.Items[0])
+		t.Fatalf("first demo publication is missing its expected content: %+v", page.Items[0])
 	}
 	if page.NextCursor != nil {
 		t.Fatalf("expected no next cursor, got %q", *page.NextCursor)
