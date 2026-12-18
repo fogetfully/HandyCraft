@@ -5,6 +5,7 @@ import (
 	"backend/internal/usecase"
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/gin-gonic/gin"
 )
@@ -90,7 +91,7 @@ func RegisterRoutes(
 	auth.POST("/verify-email", h.verifyEmail)               // Подтверждение email по токену из письма
 	auth.POST("/resend-verification", h.resendVerification) // Повторная отправка письма подтверждения. Всегда отвечает 204, чтобы не раскрывать, есть ли такой email в системе.
 	auth.POST("/login", h.login)                            // Вход - Возвращает короткоживущий access-токен в теле ответа. [...]
-	auth.POST("/refresh", notImplemented)                   // Обновление access-токена - Использует cookie refreshToken, выдаёт новый access-токен и ротирует refresh-токен (старый становится недействительным).
+	auth.POST("/refresh", h.refresh)                   // Обновление access-токена - Использует cookie refreshToken, выдаёт новый access-токен и ротирует refresh-токен (старый становится недействительным).
 	auth.POST("/logout", notImplemented)                    // Выход - Отзывает refresh-токен и очищает cookie.
 	auth.POST("/password-reset", notImplemented)            // Запрос на восстановление пароля - Отправляет письмо со ссылкой на сброс. Всегда отвечает 204.
 	auth.POST("/password-reset/confirm", notImplemented)    // Установка нового пароля по токену из письма - После успеха все refresh-токены пользователя отзываются.
@@ -335,8 +336,55 @@ func (h *Handler) login(c *gin.Context) {
 		return
 	}
 
-	tokenData, err := h.uc.Authenticate(c.Request.Context(), usecase.LoginInput{
+	authOutput, refreshToken, err := h.uc.Authenticate(c.Request.Context(), usecase.LoginInput{
 		Email:    request.Mail,
 		Password: request.Password,
 	})
+
+	if err!=nil{
+		switch {
+			case errors.Is(err, usecase.ErrWrongPassword):
+				writeProblem(c, Problem{
+					Title:  "Неверное имя пользователя или пароль",
+					Status: http.StatusUnauthorized,
+				})
+			
+			case errors.Is(err, usecase.ErrUnverifiedEmail):
+				writeProblem(c, Problem{
+					Title: "Email не существует или не подтверджён",
+					Status: http.StatusForbidden,
+				})
+			default:
+				writeProblem(c, Problem{
+					Title:  "Внутренняя ошибка сервера",
+					Status: http.StatusInternalServerError,
+				})
+		}
+		return
+	}
+
+	h.SetRefreshCookie(c, refreshToken)	
+
+	c.JSON(http.StatusOK, authOutput)
+}
+
+func (h *Handler) SetRefreshCookie(c *gin.Context, refreshToken string) {
+    ttl := 30 * 24 * time.Hour
+
+    cookie := &http.Cookie{
+        Name:     "refreshToken",
+        Value:    refreshToken,
+        Path:     "/api/v1/auth",
+        HttpOnly: true,
+        Secure:   true,
+        SameSite: http.SameSiteStrictMode,
+        MaxAge:   int(ttl.Seconds()),
+        Expires:  time.Now().Add(ttl),
+    }
+
+    http.SetCookie(c.Writer, cookie)
+}
+
+func (h *Handler) refresh(c *gin.Context) {
+	
 }

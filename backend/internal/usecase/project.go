@@ -6,12 +6,14 @@ import (
 	"context"
 	"time"
 	"fmt"
+	"crypto/hmac"
 	"net/smtp"
 	"os"
 	"strconv"
 	"errors"
 
 	"encoding/base64"
+	"encoding/json"
     "crypto/rand"
     "encoding/hex"
 	"crypto/sha256"
@@ -34,17 +36,17 @@ type LoginInput struct{
 	Password string
 }
 
-type UserOutput struct {
-	ID    int64
-	Name  string
-	Email string
-	Role  string
+type AuthOutput struct {
+    AccessToken string     `json:"accessToken"`
+    ExpiresIn   time.Time  `json:"expiresIn"`
+    User        UserOutput `json:"user"`
 }
 
-type AuthOutput struct {
-	AccessToken string
-	ExpiresIn   time.Time
-	User        UserOutput
+type UserOutput struct {
+    ID    int64  `json:"id"`
+    Name  string `json:"name"`
+    Email string `json:"email"`
+    Role  string `json:"role"`
 }
 
 //!!!Структуры с ограниченными занчениями: только user/admin например
@@ -54,6 +56,8 @@ type Sex string
 var (
 	ErrTokenExpired = errors.New("Время действия ссылки истекло")
 	ErrTokenUndefined = errors.New("Токен не найден")	//!!!Оставить ошибки в usecase, из storage убрать
+	ErrUnverifiedEmail = errors.New("Почта не подтверждена")
+	ErrWrongPassword = errors.New("Неверный пароль")
 )
 
 const RoleUser Role = "user"
@@ -113,7 +117,7 @@ func (u *Usecase) RegisterUser(ctx context.Context, input RegisterUserInput) err
 		return err
 	}
 
-	token, err := GenerateVerificationToken()
+	token, err := GenerateSecureToken()
 	if err!=nil {
 		return err
 	}
@@ -186,7 +190,7 @@ func (u *Usecase) ResendVerification(ctx context.Context, email string) error{
 		return err
 	}
 
-	token, err := GenerateVerificationToken()
+	token, err := GenerateSecureToken()
 	if err!=nil {
 		return err
 	}	
@@ -206,7 +210,7 @@ func (u *Usecase) ResendVerification(ctx context.Context, email string) error{
 	return err
 }
 
-func GenerateVerificationToken() (string, error) {
+func GenerateSecureToken() (string, error) {
     b := make([]byte, 32)
 
     if _, err := rand.Read(b); err != nil {
@@ -221,37 +225,85 @@ func HashToken(token string) string {
     return hex.EncodeToString(hash[:])
 }
 
-func (u *Usecase) Authenticate(ctx context.Context, input LoginInput) (AuthOutput, err) {
+func (u *Usecase) Authenticate(ctx context.Context, input LoginInput) (AuthOutput, string, error) {
 	credentials, err := u.store.GetUserByEmail(ctx, input.Email)
 	if err!=nil {
-		return err
+		return AuthOutput{}, "", err
 	}
 
-	err := bcrypt.CompareHashAndPassword(
+	err = bcrypt.CompareHashAndPassword(
 		[]byte(credentials.PasswordHash),
 		[]byte(input.Password),
 	)
 	if err != nil {
-		return err
+		return AuthOutput{}, "", ErrWrongPassword
 	}
 
 	if credentials.EmailVerified==false {
-		return err
+		return AuthOutput{}, "", ErrUnverifiedEmail
+	}
+
+	accessToken, err := generateJWT(credentials.ID, input.Email, credentials.Role, os.Getenv("JWT_SECRET"), time.Now().UTC())
+	if err != nil {
+		return AuthOutput{}, "", err
+	}
+
+	refreshToken, err := GenerateSecureToken()
+	if err!=nil{
+		return AuthOutput{}, "", err
+	}
+
+	now := time.Now().UTC()
+	if err:=u.store.SaveRefreshToken(ctx, credentials.ID, HashToken(refreshToken), now); err!=nil{
+		return AuthOutput{}, "", err
 	}
 
 	output := AuthOutput{
-		AccessToken: ,
-		ExpiresIn:   time.Now().Add(900),
+		AccessToken: accessToken,
+		ExpiresIn:   time.Now().Add(900*time.Second),
 		User: UserOutput{
 			ID: credentials.ID,
 			Name: credentials.Name,
-			Email: input.Emailб
+			Email: input.Email,
 			Role: credentials.Role,
-		}
+		},
 	}
+
+	return output, refreshToken, nil
 }
 
+func generateJWT(userID int64, email, role, secret string, now time.Time) (string, error) {
+	if len(secret) < 32 {
+		return "", fmt.Errorf("JWT_SECRET must be at least 32 bytes")
+	}
 
+	header := base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"HS256","typ":"JWT"}`))
+	claims, err := json.Marshal(struct {
+		Subject string `json:"sub"`
+		Email   string `json:"email"`
+		Role    string `json:"role"`
+		Issued  int64  `json:"iat"`
+		Expires int64  `json:"exp"`
+	}{
+		Subject: strconv.FormatInt(userID, 10),
+		Email:   email,
+		Role:    role,
+		Issued:  now.Unix(),
+		Expires: now.Add(15 * time.Minute).Unix(),
+	})
+	if err != nil {
+		return "", err
+	}
+
+	payload := base64.RawURLEncoding.EncodeToString(claims)
+	signingInput := header + "." + payload
+	signature := hmac.New(sha256.New, []byte(secret))
+	if _, err := signature.Write([]byte(signingInput)); err != nil {
+		return "", err
+	}
+
+	return signingInput + "." + base64.RawURLEncoding.EncodeToString(signature.Sum(nil)), nil
+}
 
 //func (u *Usecase) listPublication(ctx context.Context) {
 //	//

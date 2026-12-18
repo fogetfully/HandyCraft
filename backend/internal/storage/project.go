@@ -61,6 +61,23 @@ func (s *Storage) SaveToken(ctx context.Context, token VerificationToken) error 
 	return err
 }
 
+const refreshTokenLifetime = 30 * 24 * time.Hour
+
+func (s *Storage) SaveRefreshToken(ctx context.Context, userID int64, tokenHash string, now time.Time) error {
+	if s == nil || s.db == nil {
+		return errors.New("database is not initialized")
+	}
+
+	const query = `
+		INSERT INTO "refreshTokens" ("idUser", token_hash, expires_at)
+		VALUES ($1, $2, $3)`
+
+	expiresAt := now.UTC().Add(refreshTokenLifetime)
+	_, err := s.db.ExecContext(ctx, query, userID, tokenHash, expiresAt)
+	
+	return err
+}
+
 func (s *Storage) VerifyToken(ctx context.Context, tokenHash string, now time.Time) error {
 	var id int64
 	var expiresAt time.Time
@@ -102,7 +119,7 @@ func (s *Storage) CheckEmailVerification(ctx context.Context, email string) (int
 	return id, err
 }
 
-func (s *Storage) LoginUser(ctx context.Context, email string) (UserCredentials, error) {
+func (s *Storage) GetUserByEmail(ctx context.Context, email string) (UserCredentials, error) {
 	const query = `
 		SELECT "UserID", "Name", "password", "EmailVerified", "Role"
 		FROM "Users"
