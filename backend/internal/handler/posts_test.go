@@ -2,6 +2,7 @@ package handler
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -13,9 +14,33 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// TestUserPublicationsInvalidParameters проверяет HTTP-статус и имя ошибочного поля
+// Роут PATCH пока выключен. Проверяем преобразование ошибок отдельно от роутера.
+func TestWritePostAccessError(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	for _, tc := range []struct {
+		err    error
+		status int
+	}{
+		{usecase.ErrPostUnauthorized, http.StatusUnauthorized},
+		{usecase.ErrPostForbidden, http.StatusForbidden},
+		{usecase.ErrPostNotFound, http.StatusNotFound},
+	} {
+		w := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(w)
+		writePostError(c, fmt.Errorf("update: %w", tc.err))
+		var problem Problem
+		if err := json.Unmarshal(w.Body.Bytes(), &problem); err != nil {
+			t.Fatal(err)
+		}
+		if w.Code != tc.status || problem.Status != tc.status || w.Header().Get("Content-Type") != "application/problem+json" {
+			t.Errorf("error %v: got %d %s", tc.err, w.Code, w.Body)
+		}
+	}
+}
+
+// TestUserPostsInvalidParameters проверяет HTTP-статус и имя ошибочного поля
 // для некорректных запросов к списку публикаций пользователя.
-func TestUserPublicationsInvalidParameters(t *testing.T) {
+func TestUserPostsInvalidParameters(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
 	// База здесь не нужна. Некорректный запрос должен быть отклонён до обращения к ней.
@@ -51,9 +76,9 @@ func TestUserPublicationsInvalidParameters(t *testing.T) {
 	}
 }
 
-// TestDemoPublicationHandlersStillWorkWithoutDatabase проверяет, что демо и заглушки
+// TestDemoPostHandlersStillWorkWithoutDatabase проверяет, что демо и заглушки
 // продолжают отвечать без подключения к PostgreSQL.
-func TestDemoPublicationHandlersStillWorkWithoutDatabase(t *testing.T) {
+func TestDemoPostHandlersStillWorkWithoutDatabase(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
 	RegisterRoutes(router, nil, &config.Config{})

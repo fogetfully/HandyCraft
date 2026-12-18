@@ -9,7 +9,7 @@ import (
 )
 
 // Фильтры уже проверены в usecase. Нулевой AuthorID означает общую ленту.
-type PublicationFilter struct {
+type PostFilter struct {
 	AuthorID           int64
 	Type, Status, City string
 	BeforeTime         *time.Time
@@ -31,7 +31,7 @@ func (s *Storage) UserExists(ctx context.Context, id int64) (bool, error) {
 // LEFT JOIN сохраняет в результате и идеи, у которых нет записи в Products или Orders.
 // Вложенный запрос собирает картинки в один массив, чтобы каждая публикация
 // занимала ровно одну строку и LIMIT считал публикации, а не фотографии.
-const selectPublications = `
+const selectPosts = `
 	SELECT p."PostID" AS id, p."Type" AS type, p."Status" AS status,
 		u."UserID" AS "author.id", u."Name" AS "author.name",
 		COALESCE(p."Title", '') AS title, p."Description" AS description,
@@ -62,33 +62,33 @@ const selectPublications = `
 
 // sqlx заполняет простые поля структуры сам. Два вложенных JSON-значения
 // разбираем отдельно. Пока сервис файлов не подключён, StorageKey должен содержать URL.
-type publicationRow struct {
-	model.Publication
+type postRow struct {
+	model.Post
 	ImagesJSON []byte `db:"images_json"`
 	AvatarJSON []byte `db:"avatar_json"`
 }
 
-// publication превращает строку результата SQL в публикацию. json.Unmarshal разбирает
+// post превращает строку результата SQL в публикацию. json.Unmarshal разбирает
 // массив изображений и, если у автора есть аватар, заполняет поле Author.Avatar.
-func (r publicationRow) publication() (model.Publication, error) {
+func (r postRow) post() (model.Post, error) {
 	if err := json.Unmarshal(r.ImagesJSON, &r.Images); err != nil {
-		return model.Publication{}, err
+		return model.Post{}, err
 	}
 	if r.AvatarJSON != nil {
 		if err := json.Unmarshal(r.AvatarJSON, &r.Author.Avatar); err != nil {
-			return model.Publication{}, err
+			return model.Post{}, err
 		}
 	}
-	return r.Publication, nil
+	return r.Post, nil
 }
 
-// ListPublications выбирает видимые гостю публикации от новых к старым.
+// ListPosts выбирает видимые гостю публикации от новых к старым.
 // Для следующей страницы сравниваем пару (время, ID) с последней записью
 // предыдущей страницы. Так записи с одинаковым временем не потеряются.
-func (s *Storage) ListPublications(ctx context.Context, f PublicationFilter) ([]model.Publication, error) {
+func (s *Storage) ListPosts(ctx context.Context, f PostFilter) ([]model.Post, error) {
 	// Значения передаём отдельными аргументами. PostgreSQL подставляет их в $1, $2 и т.д.
 	// Даже при явном фильтре status=draft гостю нельзя показать черновики.
-	const query = selectPublications + `
+	const query = selectPosts + `
 		AND p."Status" IN ('active', 'archived')
 		AND ($1::bigint = 0 OR p."AuthorID" = $1)
 		AND ($2::text = '' OR p."Type" = $2)
@@ -97,7 +97,7 @@ func (s *Storage) ListPublications(ctx context.Context, f PublicationFilter) ([]
 		AND ($5::timestamp IS NULL OR (p."created", p."PostID") < ($5, $6::bigint))
 		ORDER BY p."created" DESC, p."PostID" DESC
 		LIMIT $7`
-	var rows []publicationRow
+	var rows []postRow
 	err := s.db.SelectContext(ctx, &rows, query, f.AuthorID, f.Type, f.Status,
 		f.City, f.BeforeTime, f.BeforeID, f.Limit)
 	if err != nil {
@@ -105,24 +105,24 @@ func (s *Storage) ListPublications(ctx context.Context, f PublicationFilter) ([]
 	}
 
 	// Пустую страницу кодируем как [], чтобы фронтенд всегда получал массив.
-	publications := make([]model.Publication, 0, len(rows))
+	posts := make([]model.Post, 0, len(rows))
 	for _, row := range rows {
-		publication, err := row.publication()
+		post, err := row.post()
 		if err != nil {
 			return nil, err
 		}
-		publications = append(publications, publication)
+		posts = append(posts, post)
 	}
-	return publications, nil
+	return posts, nil
 }
 
-// PublicationByID ищет одну активную или архивную публикацию по ID.
+// PostByID ищет одну активную или архивную публикацию по ID.
 // Если подходящей строки нет, GetContext возвращает ошибку sql.ErrNoRows.
-func (s *Storage) PublicationByID(ctx context.Context, id int64) (model.Publication, error) {
-	var row publicationRow
-	const query = selectPublications + ` AND p."PostID" = $1 AND p."Status" IN ('active', 'archived')`
+func (s *Storage) PostByID(ctx context.Context, id int64) (model.Post, error) {
+	var row postRow
+	const query = selectPosts + ` AND p."PostID" = $1 AND p."Status" IN ('active', 'archived')`
 	if err := s.db.GetContext(ctx, &row, query, id); err != nil {
-		return model.Publication{}, err
+		return model.Post{}, err
 	}
-	return row.publication()
+	return row.post()
 }
